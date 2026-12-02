@@ -8,15 +8,15 @@ part of 'stats_notifier.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 태그 통계 탭의 차트 태그와 선택한 세션. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
+/// 태그 통계 탭의 차트 태그, 선택한 세션, 태그 정렬. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
 
 @ProviderFor(StatsNotifier)
 final statsProvider = StatsNotifierProvider._();
 
-/// 태그 통계 탭의 차트 태그와 선택한 세션. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
+/// 태그 통계 탭의 차트 태그, 선택한 세션, 태그 정렬. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
 final class StatsNotifierProvider
     extends $NotifierProvider<StatsNotifier, StatsState> {
-  /// 태그 통계 탭의 차트 태그와 선택한 세션. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
+  /// 태그 통계 탭의 차트 태그, 선택한 세션, 태그 정렬. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
   StatsNotifierProvider._()
     : super(
         from: null,
@@ -44,9 +44,9 @@ final class StatsNotifierProvider
   }
 }
 
-String _$statsNotifierHash() => r'4b1700f401fd120907b9e1dd334d049886df0a2a';
+String _$statsNotifierHash() => r'847580335fe322934e5f9b68e493d28481d3c4ae';
 
-/// 태그 통계 탭의 차트 태그와 선택한 세션. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
+/// 태그 통계 탭의 차트 태그, 선택한 세션, 태그 정렬. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
 
 abstract class _$StatsNotifier extends $Notifier<StatsState> {
   StatsState build();

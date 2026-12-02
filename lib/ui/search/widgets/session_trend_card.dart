@@ -13,7 +13,7 @@ import 'session_trend_chart.dart';
 class SessionTrendCard extends StatelessWidget {
   const SessionTrendCard({
     super.key,
-    required this.stats,
+    required this.aggregates,
     required this.hierarchy,
     required this.chartTagId,
     required this.selectedSessionId,
@@ -22,7 +22,7 @@ class SessionTrendCard extends StatelessWidget {
   });
 
   /// 세션이 1개 이상이어야 한다.
-  final SearchStats stats;
+  final SearchStats aggregates;
   final TagHierarchy hierarchy;
   final int? chartTagId;
 
@@ -34,7 +34,7 @@ class SessionTrendCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sessions = stats.sessions;
+    final sessions = aggregates.sessions;
     final selected = sessions.firstWhere(
       (item) => item.session.id == selectedSessionId,
       orElse: () => sessions.last,
@@ -77,7 +77,7 @@ class SessionTrendCard extends StatelessWidget {
             const SizedBox(height: 12),
             SessionTrendChart(
               sessions: sessions,
-              axisMax: stats.axisMax,
+              axisMax: aggregates.axisMax,
               selectedSessionId: selected.session.id,
               onSelect: onSelectSession,
             ),

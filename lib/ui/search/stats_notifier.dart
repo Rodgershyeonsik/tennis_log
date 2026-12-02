@@ -7,7 +7,7 @@ import 'stats_state.dart';
 
 part 'stats_notifier.g.dart';
 
-/// 태그 통계 탭의 차트 태그와 선택한 세션. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
+/// 태그 통계 탭의 차트 태그, 선택한 세션, 태그 정렬. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
 @Riverpod(keepAlive: true)
 class StatsNotifier extends _$StatsNotifier {
   List<int>? _sessionIds;
@@ -36,5 +36,9 @@ class StatsNotifier extends _$StatsNotifier {
 
   void selectSession(int sessionId) {
     state = state.copyWith(selectedSessionId: sessionId);
+  }
+
+  void setUsageSort(TagUsageSort sort) {
+    state = state.copyWith(usageSort: sort);
   }
 }

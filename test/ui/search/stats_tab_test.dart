@@ -10,8 +10,12 @@ import 'package:tennis_log/data/db/enums.dart';
 import 'package:tennis_log/data/repositories/tag_repository.dart';
 import 'package:tennis_log/ui/search/search_page.dart';
 import 'package:tennis_log/ui/search/widgets/evaluation_count.dart';
+import 'package:tennis_log/ui/search/widgets/memo_result_card.dart';
+import 'package:tennis_log/ui/search/widgets/session_trend_card.dart';
+import 'package:tennis_log/ui/search/widgets/tag_chip_section.dart';
+import 'package:tennis_log/ui/search/widgets/tag_summary_chip.dart';
 
-/// 조회 화면의 태그 통계 탭: 차트 카드.
+/// 조회 화면의 태그 통계 탭: 차트 카드와 태그 칩 영역.
 void main() {
   late AppDatabase db;
 
@@ -103,8 +107,9 @@ void main() {
     return ids;
   }
 
-  Finder chartTagButton() =>
-      find.byWidgetPredicate((widget) => widget is PopupMenuButton);
+  Finder chartTagButton() => find.byWidgetPredicate(
+    (widget) => widget is PopupMenuButton && widget.tooltip == '차트 태그 선택',
+  );
 
   Future<void> pickChartTag(WidgetTester tester, String label) async {
     await tester.tap(chartTagButton());
@@ -138,7 +143,10 @@ void main() {
   List<int> selectedCounts(WidgetTester tester) {
     return [
       for (final widget in tester.widgetList<EvaluationCount>(
-        find.byType(EvaluationCount),
+        find.descendant(
+          of: find.byType(SessionTrendCard),
+          matching: find.byType(EvaluationCount),
+        ),
       ))
         widget.count,
     ];
@@ -199,9 +207,14 @@ void main() {
     await tester.tap(chartTagButton());
     await tester.pumpAndSettle();
 
-    expect(find.text('기술'), findsOneWidget);
-    expect(find.text('상황'), findsOneWidget);
-    expect(find.text('폼'), findsNothing);
+    // 메뉴 뒤의 태그 칩 영역에도 카테고리 이름이 있어서 메뉴 안에서 찾는다.
+    Finder menuText(String label) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is PopupMenuItem),
+      matching: find.text(label),
+    );
+    expect(menuText('기술'), findsOneWidget);
+    expect(menuText('상황'), findsOneWidget);
+    expect(menuText('폼'), findsNothing);
     final parent = tester.getTopLeft(find.text('#발리'));
     final child = tester.getTopLeft(find.text('#백발리'));
     expect(child.dx, greaterThan(parent.dx));
@@ -350,5 +363,189 @@ void main() {
     expect(tester.takeException(), isNull);
 
     await closePage(tester);
+  });
+
+  /// 칩 이름 순서. 칩 라벨은 `이름 건수 ·`로 시작한다.
+  List<String> chipNames(WidgetTester tester) {
+    return [
+      for (final chip in tester.widgetList<TagSummaryChip>(
+        find.byType(TagSummaryChip),
+      ))
+        chip.item.name,
+    ];
+  }
+
+  Future<void> tapChip(WidgetTester tester, String name) async {
+    final chip = find.byWidgetPredicate(
+      (widget) => widget is TagSummaryChip && widget.item.name == name,
+    );
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+  }
+
+  group('같이 달린 태그', () {
+    /// A(10/3, 포핸드·짧은공, 못함), B(11/4, 포핸드·짧은공, 잘함),
+    /// C(11/4, 포핸드·탑스핀, 잘함), 포핸드 없는 메모 하나.
+    Future<void> addForehands() async {
+      final older = await addSession(DateTime(2026, 10, 3));
+      await addMemo(
+        older,
+        '짧은 공 포핸드 A',
+        evaluation: MemoEvaluation.bad,
+        tags: ['포핸드', '짧은공'],
+      );
+      final newer = await addSession(DateTime(2026, 11, 4));
+      await addMemo(
+        newer,
+        '짧은 공 포핸드 B',
+        evaluation: MemoEvaluation.good,
+        tags: ['포핸드', '짧은공'],
+      );
+      await addMemo(
+        newer,
+        '탑스핀 포핸드 C',
+        orderIndex: 1,
+        evaluation: MemoEvaluation.good,
+        tags: ['포핸드', '탑스핀'],
+      );
+      await addMemo(newer, '서브', orderIndex: 2, tags: ['서브']);
+    }
+
+    testWidgets('차트 태그 자신은 빼고 카테고리별로 보여준다', (tester) async {
+      await addForehands();
+      await pumpPage(tester);
+      await pickChartTag(tester, '#포핸드');
+
+      expect(find.text('#포핸드 메모 3건에 같이 달린 태그'), findsOneWidget);
+      expect(find.text('정렬'), findsNothing);
+      expect(chipNames(tester), ['탑스핀', '짧은공']);
+      Finder category(String label) => find.descendant(
+        of: find.byType(TagChipSection),
+        matching: find.text(label),
+      );
+      expect(category('기술'), findsOneWidget);
+      expect(category('상황'), findsOneWidget);
+
+      await closePage(tester);
+    });
+
+    testWidgets('칩을 누르면 두 태그가 함께 달린 메모를 최신순으로 보여준다', (tester) async {
+      await addForehands();
+      await pumpPage(tester);
+      await pickChartTag(tester, '#포핸드');
+      await tapChip(tester, '짧은공');
+
+      expect(find.text('#포핸드  #짧은공'), findsOneWidget);
+      expect(find.text('메모 2 · 26/10/3 – 26/11/4'), findsOneWidget);
+      final cards = tester
+          .widgetList<MemoResultCard>(find.byType(MemoResultCard))
+          .toList();
+      expect(cards.map((card) => card.memo.content), [
+        '짧은 공 포핸드 B',
+        '짧은 공 포핸드 A',
+      ]);
+      expect(cards.every((card) => !card.showChevron), isTrue);
+
+      await closePage(tester);
+    });
+
+    testWidgets('같이 달린 태그가 없으면 안내한다', (tester) async {
+      final id = await addSession(DateTime(2026, 10, 3));
+      await addMemo(id, '포핸드', tags: ['포핸드']);
+      await pumpPage(tester);
+      await pickChartTag(tester, '#포핸드');
+
+      expect(find.text('같이 달린 태그가 없어요.'), findsOneWidget);
+
+      await closePage(tester);
+    });
+  });
+
+  group('전체 메모에 달린 태그', () {
+    testWidgets('기술·폼·상황만 세고 칩을 누르면 그 태그의 메모를 보여준다', (tester) async {
+      final id = await addSession(DateTime(2026, 10, 3));
+      await addMemo(id, '포핸드 유닛턴', tags: ['포핸드', '유닛턴']);
+      await addMemo(id, '스플릿 더위', orderIndex: 1, tags: ['스플릿', '더위']);
+      await pumpPage(tester);
+
+      expect(find.text('전체 메모 2건에 달린 태그'), findsOneWidget);
+      expect(chipNames(tester), ['포핸드', '유닛턴']);
+
+      await tapChip(tester, '유닛턴');
+      // 카드의 태그에도 `#유닛턴`이 있어서 가운데 정렬한 제목으로 찾는다.
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              widget.data == '#유닛턴' &&
+              widget.textAlign == TextAlign.center,
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('메모 1 · 26/10/3'), findsOneWidget);
+      expect(find.byType(MemoResultCard), findsOneWidget);
+
+      await closePage(tester);
+    });
+
+    testWidgets('정렬을 바꾸면 칩 순서가 바뀌고 탭을 다녀와도 유지된다', (tester) async {
+      // 서브(잘함 1, 못함 3), 포핸드(잘함 2, 못함 2), 백핸드(잘함 2).
+      final id = await addSession(DateTime(2026, 10, 3));
+      var order = 0;
+      Future<void> add(String tag, MemoEvaluation evaluation, int count) async {
+        for (var i = 0; i < count; i++) {
+          await addMemo(
+            id,
+            '$tag ${order++}',
+            orderIndex: order,
+            evaluation: evaluation,
+            tags: [tag],
+          );
+        }
+      }
+
+      await add('서브', MemoEvaluation.good, 1);
+      await add('서브', MemoEvaluation.bad, 3);
+      await add('포핸드', MemoEvaluation.good, 2);
+      await add('포핸드', MemoEvaluation.bad, 2);
+      await add('백핸드', MemoEvaluation.good, 2);
+      await pumpPage(tester);
+
+      expect(chipNames(tester), ['서브', '포핸드', '백핸드']);
+
+      Future<void> pickSort(String label) async {
+        await tester.tap(find.byTooltip('정렬'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+
+      await pickSort('잘함 순');
+      expect(chipNames(tester), ['포핸드', '백핸드', '서브']);
+
+      await pickSort('못함 순');
+      expect(chipNames(tester), ['서브', '포핸드', '백핸드']);
+      expect(find.text('못함 순'), findsOneWidget);
+
+      await tester.tap(find.text('메모 10'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('태그 통계'));
+      await tester.pumpAndSettle();
+      expect(find.text('못함 순'), findsOneWidget);
+
+      await closePage(tester);
+    });
+
+    testWidgets('기술·폼·상황 태그가 없으면 안내한다', (tester) async {
+      final id = await addSession(DateTime(2026, 10, 3));
+      await addMemo(id, '더위', tags: ['더위']);
+      await pumpPage(tester);
+
+      expect(find.text('달린 태그가 없어요.'), findsOneWidget);
+
+      await closePage(tester);
+    });
   });
 }
