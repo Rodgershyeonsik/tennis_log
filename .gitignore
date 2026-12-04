@@ -51,3 +51,5 @@ app.*.map.json
 
 # 개발용 웹 DB 시드. Android에서 뽑은 실제 일지 데이터라 커밋하지 않는다.
 /web/dev_seed.sqlite
+
+.claude/settings.local.json

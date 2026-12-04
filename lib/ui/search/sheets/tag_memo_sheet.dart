@@ -80,15 +80,28 @@ class _TagMemoSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          for (final memo in memos)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: MemoResultCard(
-                memo: memo,
-                hierarchy: hierarchy,
-                showChevron: false,
+          // 카드 기본색이 시트 배경과 같아서 경계가 사라진다. 세션 상세 시트의
+          // 메모처럼 surface로 칠한다.
+          Theme(
+            data: theme.copyWith(
+              cardTheme: theme.cardTheme.copyWith(
+                color: theme.colorScheme.surface,
               ),
             ),
+            child: Column(
+              children: [
+                for (final memo in memos)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: MemoResultCard(
+                      memo: memo,
+                      hierarchy: hierarchy,
+                      showChevron: false,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

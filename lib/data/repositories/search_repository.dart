@@ -258,7 +258,7 @@ class SearchRepository {
   }
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 SearchRepository searchRepository(Ref ref) {
   return SearchRepository(ref.watch(appDatabaseProvider));
 }

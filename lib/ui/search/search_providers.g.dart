@@ -240,7 +240,7 @@ final class StatsMemosProvider
         argument: null,
         retry: null,
         name: r'statsMemosProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -260,7 +260,7 @@ final class StatsMemosProvider
   }
 }
 
-String _$statsMemosHash() => r'253d6428152b8f2ea0f15a331df148fbc337269d';
+String _$statsMemosHash() => r'8f8f838305742102b85c6a9382cf8ff85d4832cb';
 
 /// 통계 탭의 집계. 아직 읽는 중이면 null이다.
 

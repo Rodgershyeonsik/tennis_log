@@ -26,7 +26,7 @@ final class SearchRepositoryProvider
         argument: null,
         retry: null,
         name: r'searchRepositoryProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -53,4 +53,4 @@ final class SearchRepositoryProvider
   }
 }
 
-String _$searchRepositoryHash() => r'b7b578bbf767545443634c3eeff940851d50ea06';
+String _$searchRepositoryHash() => r'c00f4978aa52b831db3e202cd49d2180c09373a6';

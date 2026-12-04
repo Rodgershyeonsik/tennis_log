@@ -45,7 +45,7 @@ Stream<TagHierarchy> searchTagHierarchy(Ref ref) {
 }
 
 /// 통계 탭이 쓰는 메모 전체. 평가·태그 필터는 적용하지 않는다.
-@riverpod
+@Riverpod(keepAlive: true)
 Stream<List<SearchMemo>> statsMemos(Ref ref) {
   final filter = ref.watch(
     searchProvider.select((state) => state.filter.sessionOnly),
