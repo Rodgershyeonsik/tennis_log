@@ -8,6 +8,8 @@ import 'package:tennis_log/data/db/app_database.dart';
 import 'package:tennis_log/data/db/database_provider.dart';
 import 'package:tennis_log/data/db/enums.dart';
 import 'package:tennis_log/data/repositories/tag_repository.dart';
+import 'package:tennis_log/domain/search/search_filter.dart';
+import 'package:tennis_log/ui/search/search_notifier.dart';
 import 'package:tennis_log/ui/search/search_page.dart';
 import 'package:tennis_log/ui/search/widgets/evaluation_count.dart';
 import 'package:tennis_log/ui/search/widgets/memo_result_card.dart';
@@ -120,14 +122,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> applyFilter(WidgetTester tester, String chip) async {
-    await tester.tap(find.widgetWithText(ActionChip, '필터'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(FilterChip, chip));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, chip));
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('결과 보기'));
+  Future<void> applyFilter(WidgetTester tester, SearchFilter filter) async {
+    ProviderScope.containerOf(tester.element(find.byType(SearchPage)))
+        .read(searchProvider.notifier)
+        .applyFilter(filter);
     await tester.pumpAndSettle();
   }
 
@@ -315,7 +313,10 @@ void main() {
     await tester.tap(find.text('10/10'));
     await tester.pumpAndSettle();
 
-    await applyFilter(tester, 'good');
+    await applyFilter(
+      tester,
+      const SearchFilter(evaluations: {MemoEvaluation.good}),
+    );
 
     expect(find.text('평가·태그 필터는 통계에 적용되지 않아요'), findsOneWidget);
     expect(find.text('26/10/10 토 – 26/10/11 일'), findsOneWidget);
@@ -340,12 +341,16 @@ void main() {
   testWidgets('세션이 없으면 안내하고 필터 초기화로 돌아온다', (tester) async {
     await addTagged();
     await pumpPage(tester);
-    await applyFilter(tester, '레슨');
+    await applyFilter(
+      tester,
+      const SearchFilter(sessionTypes: {SessionType.lesson}),
+    );
 
     expect(find.text('조건에 맞는 세션이 없어요.'), findsOneWidget);
     expect(find.text('세션별 평가 추이'), findsNothing);
 
-    await tester.tap(find.text('필터 초기화'));
+    // 요약 막대와 빈 상태에 하나씩 있다.
+    await tester.tap(find.text('필터 초기화').last);
     await tester.pumpAndSettle();
     expect(find.text('세션별 평가 추이'), findsOneWidget);
 

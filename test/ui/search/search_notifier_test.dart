@@ -42,11 +42,63 @@ void main() {
     expect(container.read(searchProvider).summaryTagIds, {1});
   });
 
-  test('태그 버튼의 조건이 바뀌어도 좁혀 보기가 풀린다', () {
-    notifier().toggleSummaryTag(1);
+  test('필터를 초기화하면 세션 조건만 기본값으로 돌아가고 평가는 남는다', () {
+    notifier().applyFilter(
+      const SearchFilter(
+        evaluations: {MemoEvaluation.good},
+        indoorOptions: {true},
+        cueApplied: {null},
+      ),
+    );
+    notifier().changeRecentSessionCount(-3);
 
-    notifier().toggleTag(5);
+    notifier().resetSessionConditions();
 
-    expect(container.read(searchProvider).summaryTagIds, isEmpty);
+    final state = container.read(searchProvider);
+    expect(
+      state.filter,
+      const SearchFilter(evaluations: {MemoEvaluation.good}),
+    );
+    expect(state.recentSessionCount, 10);
+  });
+
+  test('범위를 기간으로 바꿨다 돌아와도 마지막에 고른 N이 적용된다', () {
+    notifier().selectRecentSessions();
+    notifier().changeRecentSessionCount(-3);
+    notifier().setScope(const SearchScope.preset(PeriodPreset.oneMonth));
+
+    notifier().selectRecentSessions();
+
+    expect(
+      container.read(searchProvider).filter.scope,
+      const SearchScope.recentSessions(7),
+    );
+  });
+
+  test('최근 N세션의 N은 1에서 50까지다', () {
+    notifier().changeRecentSessionCount(-100);
+    expect(container.read(searchProvider).recentSessionCount, 1);
+
+    notifier().changeRecentSessionCount(100);
+    expect(container.read(searchProvider).recentSessionCount, 50);
+  });
+
+  test('세션 유형을 비우면 제한이 없는 기본값이 된다', () {
+    notifier().setSessionTypes({SessionType.game, SessionType.lesson});
+    notifier().setSessionTypes(const {});
+
+    expect(container.read(searchProvider).filter, const SearchFilter());
+  });
+
+  test('장소를 고르면 표면과 실내·야외를 비운다', () {
+    notifier().setSurfaces({SurfaceType.clay});
+    notifier().setIndoorOptions({true});
+
+    notifier().setPlaces({7});
+
+    expect(
+      container.read(searchProvider).filter,
+      const SearchFilter(placeIds: {7}),
+    );
   });
 }

@@ -11,6 +11,7 @@ class AppMultiChoiceChips<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.enabled = true,
+    this.leading,
   });
 
   final Map<T, String> chips;
@@ -20,12 +21,16 @@ class AppMultiChoiceChips<T> extends StatelessWidget {
   /// false면 칩이 흐려지고 눌리지 않는다.
   final bool enabled;
 
+  /// 목록 맨 앞에 붙는 칩(조회 필터의 "모든 세션").
+  final Widget? leading;
+
   @override
   Widget build(BuildContext context) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
+        ?leading,
         for (final MapEntry(key: value, value: label) in chips.entries)
           FilterChip(
             label: Text(label),

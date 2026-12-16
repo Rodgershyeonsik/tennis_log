@@ -32,7 +32,7 @@ class MemoResultTab extends ConsumerWidget {
     if (memos.isEmpty) {
       return EmptyResult(
         message: '조건에 맞는 메모가 없어요.',
-        onReset: notifier.resetFilter,
+        onReset: notifier.resetSessionConditions,
       );
     }
 

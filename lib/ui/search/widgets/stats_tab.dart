@@ -45,7 +45,7 @@ class _StatsTabState extends ConsumerState<StatsTab>
     if (firstDate == null || lastDate == null) {
       return EmptyResult(
         message: '조건에 맞는 세션이 없어요.',
-        onReset: ref.read(searchProvider.notifier).resetFilter,
+        onReset: ref.read(searchProvider.notifier).resetSessionConditions,
       );
     }
 

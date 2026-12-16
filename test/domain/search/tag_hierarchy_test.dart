@@ -33,27 +33,6 @@ void main() {
     expect(hierarchy.withDescendants(3), {3, 4});
   });
 
-  test('조상은 부모의 부모까지 모으고 자신은 뺀다', () {
-    final hierarchy = TagHierarchy(const [
-      SearchTag(id: 1, name: '샷', category: TagCategory.technique),
-      SearchTag(
-        id: 2,
-        name: '발리',
-        category: TagCategory.technique,
-        parentTagId: 1,
-      ),
-      SearchTag(
-        id: 3,
-        name: '백발리',
-        category: TagCategory.technique,
-        parentTagId: 2,
-      ),
-    ]);
-
-    expect(hierarchy.ancestorsOf(3), {1, 2});
-    expect(hierarchy.ancestorsOf(1), isEmpty);
-  });
-
   test('자식 없는 태그를 한 줄에 모으고, 부모 줄 아래에 자식 줄이 온다', () {
     const tags = [
       SearchTag(id: 1, name: '서브', category: TagCategory.technique),

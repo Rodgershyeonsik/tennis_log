@@ -40,16 +40,6 @@ class TagHierarchy {
     return ids;
   }
 
-  /// [tagId]의 모든 조상 id. 자신은 빠진다.
-  Set<int> ancestorsOf(int tagId) {
-    final ids = <int>{};
-    var parentId = tagOf(tagId)?.parentTagId;
-    while (parentId != null && ids.add(parentId)) {
-      parentId = tagOf(parentId)?.parentTagId;
-    }
-    return ids;
-  }
-
   /// [tags]를 칩 줄로 묶는다. 같은 단계의 자식 없는 태그는 한 줄에 먼저 모으고,
   /// 자식이 있는 태그는 한 줄을 따로 차지하며 바로 아래에 자식 줄이 온다.
   /// 줄 안은 이름 순이다.

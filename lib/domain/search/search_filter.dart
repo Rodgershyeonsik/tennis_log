@@ -61,4 +61,21 @@ abstract class SearchFilter with _$SearchFilter {
       tagMatch: TagMatchMode.any,
     );
   }
+
+  /// **필터 초기화** 뒤의 조건. 평가만 남기고 모두 기본값으로 되돌린다.
+  SearchFilter get sessionReset => SearchFilter(evaluations: evaluations);
+
+  /// 걸린 세션 조건의 수(`필터 N`). 범위는 전체가 아니면 1로 센다. 평가는 결과 탭의
+  /// 토글에 따로 보이므로 세지 않는다.
+  int get sessionConditionCount {
+    return (scope is SearchScopeAll ? 0 : 1) +
+        sessionTypes.length +
+        surfaces.length +
+        indoorOptions.length +
+        placeIds.length +
+        conditionScores.length +
+        cueApplied.length;
+  }
+
+  bool get hasSessionConditions => sessionConditionCount > 0;
 }

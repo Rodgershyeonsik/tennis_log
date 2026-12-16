@@ -3,30 +3,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/db/enums.dart';
 import '../../../domain/search/search_filter.dart';
+import '../../../domain/search/search_stats.dart';
 import '../../core/labels.dart';
 import '../../core/widgets/app_choice_chips.dart';
 import '../../core/widgets/app_multi_choice_chips.dart';
 import '../../core/widgets/entry_card.dart';
 import '../../core/widgets/form_section.dart';
 import '../search_filter_labels.dart';
+import '../search_notifier.dart';
 import '../search_providers.dart';
-import '../widgets/removable_chip_row.dart';
 import 'multi_pick_sheet.dart';
 
-/// 필터 시트. **결과 보기**를 누르면 고른 조건을 돌려주고, 그냥 닫으면 null이다.
+/// 필터 시트. 세션 조건만 다루고, 고르는 즉시 조회 결과에 적용한다.
 ///
 /// 내비게이션 바까지 덮도록 루트 내비게이터에 띄운다. 탭 안의 내비게이터에 띄우면
 /// 시트가 바 뒤로 들어간다.
-Future<SearchFilter?> showFilterSheet(
-  BuildContext context, {
-  required SearchFilter initial,
-}) {
-  return showModalBottomSheet<SearchFilter>(
+Future<void> showFilterSheet(BuildContext context) {
+  return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (context) => _FilterSheet(initial: initial),
+    builder: (context) => const _FilterSheet(),
   );
 }
 
@@ -48,103 +46,16 @@ enum _ScopeKind {
   }
 }
 
-class _FilterSheet extends ConsumerStatefulWidget {
-  const _FilterSheet({required this.initial});
-
-  final SearchFilter initial;
+class _FilterSheet extends ConsumerWidget {
+  const _FilterSheet();
 
   @override
-  ConsumerState<_FilterSheet> createState() => _FilterSheetState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final filter = ref.watch(searchProvider.select((state) => state.filter));
+    final notifier = ref.read(searchProvider.notifier);
 
-class _FilterSheetState extends ConsumerState<_FilterSheet> {
-  static const _defaultRecentCount = 10;
-
-  /// 적용 전의 임시 조건.
-  late SearchFilter _draft = widget.initial;
-
-  /// 범위를 바꿨다가 돌아와도 고른 N이 남아 있게 따로 들고 있는다.
-  late int _recentCount = switch (widget.initial.scope) {
-    SearchScopeRecentSessions(:final count) => count,
-    _ => _defaultRecentCount,
-  };
-
-  /// 결과를 다시 세는 동안 버튼 글자가 비지 않도록 마지막 값을 들고 있는다.
-  int? _lastCount;
-
-  void _update(SearchFilter filter) => setState(() => _draft = filter);
-
-  void _reset() {
-    setState(() {
-      // 태그는 이 시트에 없으므로 보이지 않는 값을 지우지 않는다.
-      _draft = SearchFilter(tagIds: _draft.tagIds, tagMatch: _draft.tagMatch);
-      _recentCount = _defaultRecentCount;
-    });
-  }
-
-  void _selectScopeKind(_ScopeKind? kind) {
-    if (kind == null || kind == _ScopeKind.of(_draft.scope)) return;
-    _update(
-      _draft.copyWith(
-        scope: switch (kind) {
-          _ScopeKind.all => const SearchScope.all(),
-          _ScopeKind.period => const SearchScope.preset(PeriodPreset.oneMonth),
-          _ScopeKind.recentSessions => SearchScope.recentSessions(_recentCount),
-        },
-      ),
-    );
-  }
-
-  void _setRecentCount(int count) {
-    _recentCount = count;
-    _update(_draft.copyWith(scope: SearchScope.recentSessions(count)));
-  }
-
-  /// 취소하면 지금 범위를 그대로 둔다.
-  Future<void> _pickDateRange() async {
-    final scope = _draft.scope;
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
-      initialDateRange: scope is SearchScopeCustom
-          ? DateTimeRange(start: scope.start, end: scope.end)
-          : null,
-    );
-    if (picked == null || !mounted) return;
-    _update(
-      _draft.copyWith(
-        scope: SearchScope.custom(start: picked.start, end: picked.end),
-      ),
-    );
-  }
-
-  /// 장소를 고르면 표면과 실내·야외는 장소가 정하므로 고른 값을 비운다.
-  void _setPlaces(Set<int> placeIds) {
-    _update(
-      placeIds.isEmpty
-          ? _draft.copyWith(placeIds: placeIds)
-          : _draft.copyWith(
-              placeIds: placeIds,
-              surfaces: const {},
-              indoorOptions: const {},
-            ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final count = ref.watch(searchMatchCountProvider(_draft)).value;
-    _lastCount = count ?? _lastCount;
-
-    final places = ref.watch(searchPlacesProvider).value ?? const [];
-    final placeNames = {for (final place in places) place.id: place.name};
-    final active = activeFilters(
-      _draft,
-      placeName: (id) => placeNames[id] ?? '',
-    );
-
-    final placePicked = _draft.placeIds.isNotEmpty;
+    final placePicked = filter.placeIds.isNotEmpty;
     final placeHint = placePicked ? '특정 장소를 고르면 선택할 수 없어요' : null;
 
     return DraggableScrollableSheet(
@@ -154,44 +65,45 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       builder: (context, scrollController) {
         return Column(
           children: [
-            RemovableChipRow(
-              chips: [
-                for (final item in active)
-                  RemovableChip(item.label, () => _update(item.removed)),
-              ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('필터', style: theme.textTheme.titleMedium),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('닫기'),
+                  ),
+                ],
+              ),
             ),
             Expanded(
               child: ListView(
                 controller: scrollController,
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 children: [
-                  _buildScope(),
-                  const EntryGap(),
-                  FormSection(
-                    label: '평가',
-                    child: AppMultiChoiceChips<MemoEvaluation>(
-                      chips: {
-                        for (final value in MemoEvaluation.values)
-                          value: evaluationFilterLabel(value),
-                      },
-                      selected: _draft.evaluations,
-                      onChanged: (value) =>
-                          _update(_draft.copyWith(evaluations: value)),
-                    ),
-                  ),
+                  const _ScopeSection(),
                   const EntryGap(),
                   FormSection(
                     label: '세션 유형',
                     child: AppMultiChoiceChips<SessionType>(
+                      leading: FilterChip(
+                        label: const Text('모든 세션'),
+                        selected: filter.sessionTypes.isEmpty,
+                        onSelected: (_) => notifier.setSessionTypes(const {}),
+                      ),
                       chips: {
                         for (final value in SessionType.values)
                           value: value.label,
                       },
-                      selected: _draft.sessionTypes,
-                      onChanged: (value) =>
-                          _update(_draft.copyWith(sessionTypes: value)),
+                      selected: filter.sessionTypes,
+                      onChanged: notifier.setSessionTypes,
                     ),
                   ),
+                  const EntryGap(),
+                  const Divider(),
                   const EntryGap(),
                   FormSection(
                     label: '코트 표면',
@@ -202,9 +114,8 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         for (final value in SurfaceType.values)
                           value: value.label,
                       },
-                      selected: _draft.surfaces,
-                      onChanged: (value) =>
-                          _update(_draft.copyWith(surfaces: value)),
+                      selected: filter.surfaces,
+                      onChanged: notifier.setSurfaces,
                     ),
                   ),
                   const EntryGap(),
@@ -217,13 +128,15 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         for (final value in const [true, false])
                           value: indoorFilterLabel(value),
                       },
-                      selected: _draft.indoorOptions,
-                      onChanged: (value) =>
-                          _update(_draft.copyWith(indoorOptions: value)),
+                      selected: filter.indoorOptions,
+                      onChanged: notifier.setIndoorOptions,
                     ),
                   ),
                   const EntryGap(),
-                  _buildPlaces(),
+                  FormSection(
+                    label: '특정 장소',
+                    child: _PlaceChip(placeIds: filter.placeIds),
+                  ),
                   const EntryGap(),
                   FormSection(
                     label: '컨디션',
@@ -232,9 +145,8 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         for (final value in const [1, 2, 3, null])
                           value: conditionFilterLabel(value),
                       },
-                      selected: _draft.conditionScores,
-                      onChanged: (value) =>
-                          _update(_draft.copyWith(conditionScores: value)),
+                      selected: filter.conditionScores,
+                      onChanged: notifier.setConditionScores,
                     ),
                   ),
                   const EntryGap(),
@@ -245,9 +157,8 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         for (final value in const [...CueApplied.values, null])
                           value: cueAppliedFilterLabel(value),
                       },
-                      selected: _draft.cueApplied,
-                      onChanged: (value) =>
-                          _update(_draft.copyWith(cueApplied: value)),
+                      selected: filter.cueApplied,
+                      onChanged: notifier.setCueApplied,
                     ),
                   ),
                 ],
@@ -257,16 +168,33 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
             SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-                child: Row(
-                  spacing: 8,
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    TextButton(onPressed: _reset, child: const Text('초기화')),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () => Navigator.of(context).pop(_draft),
-                        child: Text('결과 보기 ${_lastCount ?? ''}'),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, right: 8),
+                      child: Text(
+                        activeFilterLabels(
+                          filter,
+                          placeNames: ref.watch(searchPlaceNamesProvider),
+                          includeDefaults: true,
+                        ).join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
                       ),
+                    ),
+                    Row(
+                      children: [
+                        const Expanded(child: _ResultCount()),
+                        TextButton(
+                          onPressed: notifier.resetSessionConditions,
+                          child: const Text('필터 초기화'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -277,9 +205,38 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       },
     );
   }
+}
 
-  Widget _buildScope() {
-    final scope = _draft.scope;
+class _ScopeSection extends ConsumerWidget {
+  const _ScopeSection();
+
+  /// 취소하면 지금 범위를 그대로 둔다.
+  Future<void> _pickDateRange(
+    BuildContext context,
+    SearchScope scope,
+    SearchNotifier notifier,
+  ) async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+      initialDateRange: scope is SearchScopeCustom
+          ? DateTimeRange(start: scope.start, end: scope.end)
+          : null,
+    );
+    if (picked == null) return;
+    notifier.setScope(SearchScope.custom(start: picked.start, end: picked.end));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scope = ref.watch(
+      searchProvider.select((state) => state.filter.scope),
+    );
+    final recentCount = ref.watch(
+      searchProvider.select((state) => state.recentSessionCount),
+    );
+    final notifier = ref.read(searchProvider.notifier);
     final kind = _ScopeKind.of(scope);
 
     return FormSection(
@@ -294,7 +251,15 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 AppChip(value, value.label),
             ],
             value: kind,
-            onChanged: _selectScopeKind,
+            // 고른 칩을 다시 누르면 null이 오고, 전체로 돌아간다.
+            onChanged: (value) => switch (value) {
+              null ||
+              _ScopeKind.all => notifier.setScope(const SearchScope.all()),
+              _ScopeKind.period => notifier.setScope(
+                const SearchScope.preset(PeriodPreset.oneMonth),
+              ),
+              _ScopeKind.recentSessions => notifier.selectRecentSessions(),
+            },
           ),
           if (kind == _ScopeKind.period)
             AppChoiceChips<PeriodPreset>(
@@ -305,8 +270,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
               value: scope is SearchScopePreset ? scope.preset : null,
               // 기간은 비울 수 없다. 같은 칩을 다시 눌러도 그대로 둔다.
               onChanged: (value) {
-                if (value == null) return;
-                _update(_draft.copyWith(scope: SearchScope.preset(value)));
+                if (value != null) notifier.setScope(SearchScope.preset(value));
               },
               trailing: ChoiceChip(
                 label: Text(
@@ -315,30 +279,79 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       : '직접 지정',
                 ),
                 selected: scope is SearchScopeCustom,
-                onSelected: (_) => _pickDateRange(),
+                onSelected: (_) => _pickDateRange(context, scope, notifier),
               ),
             ),
           if (kind == _ScopeKind.recentSessions)
             _RecentCountStepper(
-              value: _recentCount,
-              onChanged: _setRecentCount,
+              value: recentCount,
+              onChanged: notifier.changeRecentSessionCount,
             ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildPlaces() {
-    return FormSection(
-      label: '특정 장소',
-      child: ActionChip(
-        avatar: const Icon(Icons.add),
-        label: const Text('장소 선택'),
-        onPressed: () => showPlaceFilterSheet(
-          context,
-          selected: _draft.placeIds,
-          onChanged: _setPlaces,
+/// 장소 선택 버튼. 고르면 장소 이름이 나오고, 그 길이만큼 늘어난다. 시트 폭을 넘으면
+/// 말줄임한다.
+class _PlaceChip extends ConsumerWidget {
+  const _PlaceChip({required this.placeIds});
+
+  final Set<int> placeIds;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final names = ref.watch(searchPlaceNamesProvider);
+    final picked = placeIds.isNotEmpty;
+
+    return FilterChip(
+      avatar: picked ? null : const Icon(Icons.add),
+      label: Text(
+        picked ? [for (final id in placeIds) ?names[id]].join(', ') : '장소 선택',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      selected: picked,
+      onSelected: (_) => showPlaceFilterSheet(
+        context,
+        selected: placeIds,
+        onChanged: ref.read(searchProvider.notifier).setPlaces,
+      ),
+    );
+  }
+}
+
+/// 지금 조건의 세션 수와 메모 수. 다시 세는 동안에는 이전 값이 남는다.
+class _ResultCount extends ConsumerWidget {
+  const _ResultCount();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final sessionMemos = ref.watch(statsMemosProvider).value;
+    final memos = ref.watch(searchResultsProvider).value;
+
+    return Text.rich(
+      TextSpan(
+        text: '조회 결과',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
+        children: [
+          if (sessionMemos != null && memos != null) ...[
+            const TextSpan(text: ' · '),
+            TextSpan(
+              text:
+                  '세션 ${SearchStats.sessionsOf(sessionMemos).length}개'
+                  ' · 메모 ${memos.length}개',
+              style: TextStyle(
+                color: theme.colorScheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -347,35 +360,59 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
 class _RecentCountStepper extends StatelessWidget {
   const _RecentCountStepper({required this.value, required this.onChanged});
 
-  static const _min = 1;
-  static const _max = 50;
-
   final int value;
+
+  /// 늘리면 1, 줄이면 -1을 넘긴다.
   final ValueChanged<int> onChanged;
+
+  static const _buttonSize = 32.0;
+
+  /// 보이는 버튼은 작아도 누르는 영역은 48dp다.
+  static const _tapPadding = (kMinInteractiveDimension - _buttonSize) / 2;
+
+  static final _buttonStyle = IconButton.styleFrom(
+    fixedSize: const Size.square(_buttonSize),
+    minimumSize: Size.zero,
+    padding: EdgeInsets.zero,
+    iconSize: 18,
+    visualDensity: VisualDensity.standard,
+    tapTargetSize: MaterialTapTargetSize.padded,
+  );
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        IconButton.outlined(
-          tooltip: '세션 수 줄이기',
-          onPressed: value > _min ? () => onChanged(value - 1) : null,
-          icon: const Icon(Icons.remove),
-        ),
-        SizedBox(
-          width: 80,
-          child: Text(
-            '$value세션',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
+    // 누르는 영역의 여백만큼 당겨서 버튼의 왼쪽 끝을 위의 칩과 맞춘다.
+    return Transform.translate(
+      offset: const Offset(-_tapPadding, 0),
+      child: Row(
+        children: [
+          // tonal의 배경색이 선택된 칩과 같은 secondaryContainer다.
+          IconButton.filledTonal(
+            style: _buttonStyle,
+            tooltip: '세션 수 줄이기',
+            onPressed: value > SearchNotifier.minRecentSessionCount
+                ? () => onChanged(-1)
+                : null,
+            icon: const Icon(Icons.remove),
           ),
-        ),
-        IconButton.outlined(
-          tooltip: '세션 수 늘리기',
-          onPressed: value < _max ? () => onChanged(value + 1) : null,
-          icon: const Icon(Icons.add),
-        ),
-      ],
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48),
+            child: Text(
+              '$value세션',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+          IconButton.filledTonal(
+            style: _buttonStyle,
+            tooltip: '세션 수 늘리기',
+            onPressed: value < SearchNotifier.maxRecentSessionCount
+                ? () => onChanged(1)
+                : null,
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -5,54 +5,85 @@ import '../search_filter_labels.dart';
 import '../search_notifier.dart';
 import '../search_providers.dart';
 import '../sheets/filter_sheet.dart';
-import '../sheets/multi_pick_sheet.dart';
 
-/// 조회 화면 상단의 필터 바. 범위 칩, 필터 버튼, 태그 버튼이 놓인다.
+/// 조회 화면 상단의 필터 버튼과, 걸린 세션 조건을 보여주는 요약 막대.
 class SearchFilterBar extends ConsumerWidget {
   const SearchFilterBar({super.key});
-
-  Future<void> _openSheet(BuildContext context, WidgetRef ref) async {
-    final notifier = ref.read(searchProvider.notifier);
-    final applied = await showFilterSheet(
-      context,
-      initial: ref.read(searchProvider).filter,
-    );
-    if (applied != null) notifier.applyFilter(applied);
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(searchProvider.select((state) => state.filter));
-    final hierarchy = ref.watch(searchTagHierarchyProvider).value;
-    final count = activeFilterCount(filter);
-    final tagNames = [
-      for (final id in filter.tagIds) ?hierarchy?.tagOf(id)?.name,
-    ];
+    final count = filter.sessionConditionCount;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        spacing: 8,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ActionChip(
-            label: Text(searchScopeLabel(filter.scope)),
-            onPressed: () => _openSheet(context, ref),
-          ),
-          ActionChip(
+          FilterChip(
             avatar: const Icon(Icons.tune),
             label: Text(count == 0 ? '필터' : '필터 $count'),
-            onPressed: () => _openSheet(context, ref),
+            selected: count > 0,
+            onSelected: (_) => showFilterSheet(context),
           ),
-          Flexible(
-            child: FilterChip(
-              label: Text(
-                tagFilterLabel(tagNames),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+          if (filter.hasSessionConditions)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
+              child: _SummaryBar(
+                text: activeFilterLabels(
+                  filter,
+                  placeNames: ref.watch(searchPlaceNamesProvider),
+                ).join(' · '),
+                onTap: () => showFilterSheet(context),
+                onReset: ref
+                    .read(searchProvider.notifier)
+                    .resetSessionConditions,
               ),
-              selected: filter.tagIds.isNotEmpty,
-              onSelected: (_) => showTagPickerSheet(context),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryBar extends StatelessWidget {
+  const _SummaryBar({
+    required this.text,
+    required this.onTap,
+    required this.onReset,
+  });
+
+  final String text;
+  final VoidCallback onTap;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: onTap,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
+                child: Text(
+                  text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+          // 버튼 안쪽 여백(12)과 합쳐 왼쪽과 같은 16이 된다.
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: TextButton(onPressed: onReset, child: const Text('필터 초기화')),
           ),
         ],
       ),

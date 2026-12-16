@@ -16,8 +16,8 @@ T _$identity<T>(T value) => value;
 mixin _$SearchState {
 
  SearchFilter get filter; MemoSort get memoSort; bool get summaryExpanded;/// 요약 칩으로 좁혀 보는 태그. 필터가 아니라 결과 안에서의 보기 상태다.
- Set<int> get summaryTagIds;/// 태그 선택 시트에서 펼친 분류. 시트를 다시 열어도 남아 있다.
- Set<TagCategory> get expandedTagCategories;
+ Set<int> get summaryTagIds;/// 마지막으로 고른 최근 N세션의 N. 범위를 바꿨다가 돌아와도 남아 있다.
+ int get recentSessionCount;
 /// Create a copy of SearchState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,20 +29,20 @@ $SearchStateCopyWith<SearchState> get copyWith => _$SearchStateCopyWithImpl<Sear
 @override
 bool operator ==(Object other) {
   final _this = this as SearchState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SearchState&&(identical(other.filter, _this.filter) || other.filter == _this.filter)&&(identical(other.memoSort, _this.memoSort) || other.memoSort == _this.memoSort)&&(identical(other.summaryExpanded, _this.summaryExpanded) || other.summaryExpanded == _this.summaryExpanded)&&const DeepCollectionEquality().equals(other.summaryTagIds, _this.summaryTagIds)&&const DeepCollectionEquality().equals(other.expandedTagCategories, _this.expandedTagCategories));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SearchState&&(identical(other.filter, _this.filter) || other.filter == _this.filter)&&(identical(other.memoSort, _this.memoSort) || other.memoSort == _this.memoSort)&&(identical(other.summaryExpanded, _this.summaryExpanded) || other.summaryExpanded == _this.summaryExpanded)&&const DeepCollectionEquality().equals(other.summaryTagIds, _this.summaryTagIds)&&(identical(other.recentSessionCount, _this.recentSessionCount) || other.recentSessionCount == _this.recentSessionCount));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SearchState;
-  return Object.hash(runtimeType,_this.filter,_this.memoSort,_this.summaryExpanded,const DeepCollectionEquality().hash(_this.summaryTagIds),const DeepCollectionEquality().hash(_this.expandedTagCategories));
+  return Object.hash(runtimeType,_this.filter,_this.memoSort,_this.summaryExpanded,const DeepCollectionEquality().hash(_this.summaryTagIds),_this.recentSessionCount);
 }
 
 @override
 String toString() {
   final _this = this as SearchState;
-  return 'SearchState(filter: ${_this.filter}, memoSort: ${_this.memoSort}, summaryExpanded: ${_this.summaryExpanded}, summaryTagIds: ${_this.summaryTagIds}, expandedTagCategories: ${_this.expandedTagCategories})';
+  return 'SearchState(filter: ${_this.filter}, memoSort: ${_this.memoSort}, summaryExpanded: ${_this.summaryExpanded}, summaryTagIds: ${_this.summaryTagIds}, recentSessionCount: ${_this.recentSessionCount})';
 }
 
 
@@ -53,7 +53,7 @@ abstract mixin class $SearchStateCopyWith<$Res>  {
   factory $SearchStateCopyWith(SearchState value, $Res Function(SearchState) _then) = _$SearchStateCopyWithImpl;
 @useResult
 $Res call({
- SearchFilter filter, MemoSort memoSort, bool summaryExpanded, Set<int> summaryTagIds, Set<TagCategory> expandedTagCategories
+ SearchFilter filter, MemoSort memoSort, bool summaryExpanded, Set<int> summaryTagIds, int recentSessionCount
 });
 
 
@@ -70,14 +70,14 @@ class _$SearchStateCopyWithImpl<$Res>
 
 /// Create a copy of SearchState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? filter = null,Object? memoSort = null,Object? summaryExpanded = null,Object? summaryTagIds = null,Object? expandedTagCategories = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? filter = null,Object? memoSort = null,Object? summaryExpanded = null,Object? summaryTagIds = null,Object? recentSessionCount = null,}) {
   return _then(SearchState(
 filter: null == filter ? _self.filter : filter // ignore: cast_nullable_to_non_nullable
 as SearchFilter,memoSort: null == memoSort ? _self.memoSort : memoSort // ignore: cast_nullable_to_non_nullable
 as MemoSort,summaryExpanded: null == summaryExpanded ? _self.summaryExpanded : summaryExpanded // ignore: cast_nullable_to_non_nullable
 as bool,summaryTagIds: null == summaryTagIds ? _self.summaryTagIds : summaryTagIds // ignore: cast_nullable_to_non_nullable
-as Set<int>,expandedTagCategories: null == expandedTagCategories ? _self.expandedTagCategories : expandedTagCategories // ignore: cast_nullable_to_non_nullable
-as Set<TagCategory>,
+as Set<int>,recentSessionCount: null == recentSessionCount ? _self.recentSessionCount : recentSessionCount // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 /// Create a copy of SearchState
@@ -171,10 +171,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( SearchFilter filter,  MemoSort memoSort,  bool summaryExpanded,  Set<int> summaryTagIds,  Set<TagCategory> expandedTagCategories)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( SearchFilter filter,  MemoSort memoSort,  bool summaryExpanded,  Set<int> summaryTagIds,  int recentSessionCount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SearchState() when $default != null:
-return $default(_that.filter,_that.memoSort,_that.summaryExpanded,_that.summaryTagIds,_that.expandedTagCategories);case _:
+return $default(_that.filter,_that.memoSort,_that.summaryExpanded,_that.summaryTagIds,_that.recentSessionCount);case _:
   return orElse();
 
 }
@@ -192,10 +192,10 @@ return $default(_that.filter,_that.memoSort,_that.summaryExpanded,_that.summaryT
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( SearchFilter filter,  MemoSort memoSort,  bool summaryExpanded,  Set<int> summaryTagIds,  Set<TagCategory> expandedTagCategories)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( SearchFilter filter,  MemoSort memoSort,  bool summaryExpanded,  Set<int> summaryTagIds,  int recentSessionCount)  $default,) {final _that = this;
 switch (_that) {
 case _SearchState():
-return $default(_that.filter,_that.memoSort,_that.summaryExpanded,_that.summaryTagIds,_that.expandedTagCategories);case _:
+return $default(_that.filter,_that.memoSort,_that.summaryExpanded,_that.summaryTagIds,_that.recentSessionCount);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -212,10 +212,10 @@ return $default(_that.filter,_that.memoSort,_that.summaryExpanded,_that.summaryT
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( SearchFilter filter,  MemoSort memoSort,  bool summaryExpanded,  Set<int> summaryTagIds,  Set<TagCategory> expandedTagCategories)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( SearchFilter filter,  MemoSort memoSort,  bool summaryExpanded,  Set<int> summaryTagIds,  int recentSessionCount)?  $default,) {final _that = this;
 switch (_that) {
 case _SearchState() when $default != null:
-return $default(_that.filter,_that.memoSort,_that.summaryExpanded,_that.summaryTagIds,_that.expandedTagCategories);case _:
+return $default(_that.filter,_that.memoSort,_that.summaryExpanded,_that.summaryTagIds,_that.recentSessionCount);case _:
   return null;
 
 }
@@ -227,7 +227,7 @@ return $default(_that.filter,_that.memoSort,_that.summaryExpanded,_that.summaryT
 
 
 class _SearchState implements SearchState {
-  const _SearchState({this.filter = const SearchFilter(), this.memoSort = MemoSort.newest, this.summaryExpanded = false,  Set<int> summaryTagIds = const <int>{},  Set<TagCategory> expandedTagCategories = const <TagCategory>{}}): _summaryTagIds = summaryTagIds,_expandedTagCategories = expandedTagCategories;
+  const _SearchState({this.filter = const SearchFilter(), this.memoSort = MemoSort.newest, this.summaryExpanded = false,  Set<int> summaryTagIds = const <int>{}, this.recentSessionCount = SearchState.defaultRecentSessionCount}): _summaryTagIds = summaryTagIds;
   
 
 @override@JsonKey() final  SearchFilter filter;
@@ -242,15 +242,8 @@ class _SearchState implements SearchState {
   return EqualUnmodifiableSetView(_summaryTagIds);
 }
 
-/// 태그 선택 시트에서 펼친 분류. 시트를 다시 열어도 남아 있다.
- final  Set<TagCategory> _expandedTagCategories;
-/// 태그 선택 시트에서 펼친 분류. 시트를 다시 열어도 남아 있다.
-@override@JsonKey() Set<TagCategory> get expandedTagCategories {
-  if (_expandedTagCategories is EqualUnmodifiableSetView) return _expandedTagCategories;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableSetView(_expandedTagCategories);
-}
-
+/// 마지막으로 고른 최근 N세션의 N. 범위를 바꿨다가 돌아와도 남아 있다.
+@override@JsonKey() final  int recentSessionCount;
 
 /// Create a copy of SearchState
 /// with the given fields replaced by the non-null parameter values.
@@ -262,18 +255,18 @@ _$SearchStateCopyWith<_SearchState> get copyWith => __$SearchStateCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SearchState&&(identical(other.filter, filter) || other.filter == filter)&&(identical(other.memoSort, memoSort) || other.memoSort == memoSort)&&(identical(other.summaryExpanded, summaryExpanded) || other.summaryExpanded == summaryExpanded)&&const DeepCollectionEquality().equals(other.summaryTagIds, _summaryTagIds)&&const DeepCollectionEquality().equals(other.expandedTagCategories, _expandedTagCategories));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SearchState&&(identical(other.filter, filter) || other.filter == filter)&&(identical(other.memoSort, memoSort) || other.memoSort == memoSort)&&(identical(other.summaryExpanded, summaryExpanded) || other.summaryExpanded == summaryExpanded)&&const DeepCollectionEquality().equals(other.summaryTagIds, _summaryTagIds)&&(identical(other.recentSessionCount, recentSessionCount) || other.recentSessionCount == recentSessionCount));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,filter,memoSort,summaryExpanded,const DeepCollectionEquality().hash(_summaryTagIds),const DeepCollectionEquality().hash(_expandedTagCategories));
+    return Object.hash(runtimeType,filter,memoSort,summaryExpanded,const DeepCollectionEquality().hash(_summaryTagIds),recentSessionCount);
 }
 
 @override
 String toString() {
-    return 'SearchState(filter: $filter, memoSort: $memoSort, summaryExpanded: $summaryExpanded, summaryTagIds: $summaryTagIds, expandedTagCategories: $expandedTagCategories)';
+    return 'SearchState(filter: $filter, memoSort: $memoSort, summaryExpanded: $summaryExpanded, summaryTagIds: $summaryTagIds, recentSessionCount: $recentSessionCount)';
 }
 
 
@@ -284,7 +277,7 @@ abstract mixin class _$SearchStateCopyWith<$Res> implements $SearchStateCopyWith
   factory _$SearchStateCopyWith(_SearchState value, $Res Function(_SearchState) _then) = __$SearchStateCopyWithImpl;
 @override @useResult
 $Res call({
- SearchFilter filter, MemoSort memoSort, bool summaryExpanded, Set<int> summaryTagIds, Set<TagCategory> expandedTagCategories
+ SearchFilter filter, MemoSort memoSort, bool summaryExpanded, Set<int> summaryTagIds, int recentSessionCount
 });
 
 
@@ -301,14 +294,14 @@ class __$SearchStateCopyWithImpl<$Res>
 
 /// Create a copy of SearchState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? filter = null,Object? memoSort = null,Object? summaryExpanded = null,Object? summaryTagIds = null,Object? expandedTagCategories = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? filter = null,Object? memoSort = null,Object? summaryExpanded = null,Object? summaryTagIds = null,Object? recentSessionCount = null,}) {
   return _then(_SearchState(
 filter: null == filter ? _self.filter : filter // ignore: cast_nullable_to_non_nullable
 as SearchFilter,memoSort: null == memoSort ? _self.memoSort : memoSort // ignore: cast_nullable_to_non_nullable
 as MemoSort,summaryExpanded: null == summaryExpanded ? _self.summaryExpanded : summaryExpanded // ignore: cast_nullable_to_non_nullable
 as bool,summaryTagIds: null == summaryTagIds ? _self._summaryTagIds : summaryTagIds // ignore: cast_nullable_to_non_nullable
-as Set<int>,expandedTagCategories: null == expandedTagCategories ? _self._expandedTagCategories : expandedTagCategories // ignore: cast_nullable_to_non_nullable
-as Set<TagCategory>,
+as Set<int>,recentSessionCount: null == recentSessionCount ? _self.recentSessionCount : recentSessionCount // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

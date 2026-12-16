@@ -44,7 +44,7 @@ final class SearchNotifierProvider
   }
 }
 
-String _$searchNotifierHash() => r'cdd30bd942acc2190b60d218835ff3eee3be41a9';
+String _$searchNotifierHash() => r'545c69eeea53baf4ba7f2881d14e6f98b7793f0c';
 
 /// 조회 화면의 필터와 정렬. 탭을 바꿔도 남아 있어야 해서 keepAlive다.
 

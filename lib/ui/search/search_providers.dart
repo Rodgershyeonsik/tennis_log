@@ -4,7 +4,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../data/db/app_database.dart';
 import '../../data/repositories/place_repository.dart';
 import '../../data/repositories/search_repository.dart';
-import '../../domain/search/search_filter.dart';
 import '../../domain/search/search_models.dart';
 import '../../domain/search/search_stats.dart';
 import '../../domain/search/tag_hierarchy.dart';
@@ -21,15 +20,6 @@ part 'search_providers.g.dart';
 Stream<List<SearchMemo>> searchResults(Ref ref) {
   final filter = ref.watch(searchProvider.select((state) => state.filter));
   return ref.watch(searchRepositoryProvider).watchMemos(filter);
-}
-
-/// 필터 시트의 "결과 보기 N". 아직 적용하지 않은 조건의 메모 수다.
-@riverpod
-Stream<int> searchMatchCount(Ref ref, SearchFilter filter) {
-  return ref
-      .watch(searchRepositoryProvider)
-      .watchMemos(filter)
-      .map((memos) => memos.length);
 }
 
 /// "확인 완료 전 일지 N개는 빠졌어요"의 N.
@@ -73,6 +63,12 @@ SearchStats? searchStats(Ref ref) {
 /// 장소 전체, 이름 순. drift 행 클래스라 손으로 선언한다(CLAUDE.md).
 final searchPlacesProvider = StreamProvider<List<Place>>((ref) {
   return ref.watch(placeRepositoryProvider).watchByName();
+});
+
+/// 장소 id별 이름. 필터 시트와 요약 막대의 표기에 쓴다.
+final searchPlaceNamesProvider = Provider<Map<int, String>>((ref) {
+  final places = ref.watch(searchPlacesProvider).value ?? const <Place>[];
+  return {for (final place in places) place.id: place.name};
 });
 
 /// 세션 상세 시트. 일지가 지워졌으면 null이다.
