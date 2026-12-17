@@ -24,22 +24,26 @@ void main() {
     expect(state.filter, const SearchFilter());
   });
 
-  test('필터가 바뀌면 좁혀 보기가 풀린다', () {
-    notifier().toggleSummaryTag(1);
+  test('평가는 켜고 끄며 세션 조건은 그대로다', () {
+    notifier().setSessionTypes({SessionType.game});
+    notifier().toggleEvaluation(MemoEvaluation.good);
+    notifier().toggleEvaluation(MemoEvaluation.bad);
+    notifier().toggleEvaluation(MemoEvaluation.good);
 
-    notifier().applyFilter(
-      const SearchFilter(evaluations: {MemoEvaluation.bad}),
+    expect(
+      container.read(searchProvider).filter,
+      const SearchFilter(
+        sessionTypes: {SessionType.game},
+        evaluations: {MemoEvaluation.bad},
+      ),
     );
 
-    expect(container.read(searchProvider).summaryTagIds, isEmpty);
-  });
+    notifier().clearEvaluations();
 
-  test('같은 필터를 다시 적용하면 좁혀 보기를 유지한다', () {
-    notifier().toggleSummaryTag(1);
-
-    notifier().applyFilter(const SearchFilter());
-
-    expect(container.read(searchProvider).summaryTagIds, {1});
+    expect(
+      container.read(searchProvider).filter,
+      const SearchFilter(sessionTypes: {SessionType.game}),
+    );
   });
 
   test('필터를 초기화하면 세션 조건만 기본값으로 돌아가고 평가는 남는다', () {

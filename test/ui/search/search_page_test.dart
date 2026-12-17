@@ -8,9 +8,9 @@ import 'package:tennis_log/data/db/app_database.dart';
 import 'package:tennis_log/data/db/database_provider.dart';
 import 'package:tennis_log/data/db/enums.dart';
 import 'package:tennis_log/data/repositories/tag_repository.dart';
-import 'package:tennis_log/domain/search/search_filter.dart';
 import 'package:tennis_log/ui/search/search_notifier.dart';
 import 'package:tennis_log/ui/search/search_page.dart';
+import 'package:tennis_log/ui/search/widgets/memo_result_card.dart';
 
 /// 조회 화면의 메모 탭과 필터 시트.
 void main() {
@@ -125,17 +125,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// 평가는 필터 시트에 없으므로 상태를 직접 바꾼다.
-  Future<void> applyEvaluation(
-    WidgetTester tester,
-    MemoEvaluation evaluation,
-  ) async {
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(SearchPage)),
+  /// 평가 토글. 메모 카드의 평가 아이콘에도 같은 툴팁이 있어서 버튼으로 찾는다.
+  Finder evaluationToggle(String label) {
+    return find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == label,
     );
-    container
-        .read(searchProvider.notifier)
-        .applyFilter(SearchFilter(evaluations: {evaluation}));
+  }
+
+  Future<void> tapEvaluation(WidgetTester tester, String label) async {
+    await tester.tap(evaluationToggle(label));
     await tester.pumpAndSettle();
   }
 
@@ -155,6 +153,13 @@ void main() {
   }
 
   Finder memoTab(int count) => find.widgetWithText(Tab, '메모 $count');
+
+  Finder inCard(IconData icon) {
+    return find.descendant(
+      of: find.byType(MemoResultCard),
+      matching: find.byIcon(icon),
+    );
+  }
 
   /// 시트 맨 아래 줄의 결과 수.
   Finder resultCount({required int sessions, required int memos}) {
@@ -193,7 +198,7 @@ void main() {
     expect(find.text('26/10/13 화 · 귀뚜라미 실내'), findsOneWidget);
     final body = tester.widget<Text>(find.text(longMemo));
     expect(body.maxLines, isNull);
-    expect(find.byIcon(Icons.thumb_down), findsOneWidget);
+    expect(inCard(Icons.thumb_down), findsOneWidget);
 
     await closePage(tester);
   });
@@ -204,7 +209,7 @@ void main() {
     await pumpPage(tester);
 
     expect(find.text('그냥 메모'), findsOneWidget);
-    expect(find.byIcon(Icons.remove_circle), findsNothing);
+    expect(inCard(Icons.remove_circle), findsNothing);
 
     await closePage(tester);
   });
@@ -297,31 +302,153 @@ void main() {
     await closePage(tester);
   });
 
-  testWidgets('상위 필터가 바뀌면 좁혀 보기가 풀린다', (tester) async {
+  group('결과가 바뀌어도 좁혀 보기를 유지한다', () {
+    /// 못한 서브, 잘한 리턴, 못한 발리를 쓰고 요약 칩 [tags]를 켠다.
+    Future<void> narrow(WidgetTester tester, List<String> tags) async {
+      final session = await addSession(DateTime(2026, 10, 13));
+      await addMemo(
+        session,
+        '못한 서브',
+        evaluation: MemoEvaluation.bad,
+        tags: ['서브'],
+      );
+      await addMemo(
+        session,
+        '잘한 리턴',
+        orderIndex: 1,
+        evaluation: MemoEvaluation.good,
+        tags: ['리턴'],
+      );
+      await addMemo(
+        session,
+        '못한 발리',
+        orderIndex: 2,
+        evaluation: MemoEvaluation.bad,
+        tags: ['발리'],
+      );
+      await pumpPage(tester);
+      await tester.tap(find.text('태그 요약'));
+      await tester.pumpAndSettle();
+      for (final tag in tags) {
+        await tester.tap(find.text('$tag 1 ·'));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    bool chipSelected(WidgetTester tester, String tag) {
+      return tester
+          .widget<FilterChip>(
+            find.ancestor(
+              of: find.text('$tag 1 ·'),
+              matching: find.byType(FilterChip),
+            ),
+          )
+          .selected;
+    }
+
+    testWidgets('칩이 남은 태그는 켜 두고 없어진 태그만 뺀다', (tester) async {
+      await narrow(tester, ['서브', '리턴']);
+      expect(find.widgetWithText(Tab, '메모 2 / 3'), findsOneWidget);
+
+      await tapEvaluation(tester, '못함');
+
+      expect(find.widgetWithText(Tab, '메모 1 / 2'), findsOneWidget);
+      expect(chipSelected(tester, '서브'), isTrue);
+
+      await tapEvaluation(tester, '못함');
+
+      expect(find.widgetWithText(Tab, '메모 1 / 3'), findsOneWidget);
+      expect(chipSelected(tester, '리턴'), isFalse);
+
+      await closePage(tester);
+    });
+
+    testWidgets('칩이 다 없어지면 풀리고 되돌려도 꺼져 있다', (tester) async {
+      await narrow(tester, ['서브']);
+
+      await tapEvaluation(tester, '잘함');
+      expect(memoTab(1), findsOneWidget);
+      expect(find.text('잘한 리턴'), findsOneWidget);
+
+      await tapEvaluation(tester, '잘함');
+      expect(memoTab(3), findsOneWidget);
+      expect(chipSelected(tester, '서브'), isFalse);
+
+      await closePage(tester);
+    });
+
+    testWidgets('세션 조건을 바꿔도 남는다', (tester) async {
+      await narrow(tester, ['서브']);
+      await openFilterSheet(tester);
+      await tapText(tester, '게임');
+      await dismissSheet(tester);
+
+      expect(find.widgetWithText(Tab, '메모 1 / 3'), findsOneWidget);
+      expect(chipSelected(tester, '서브'), isTrue);
+
+      await closePage(tester);
+    });
+
+    testWidgets('일지를 고치는 동안 칩이 없어져도 다시 나타나면 켜져 있다', (tester) async {
+      final other = await addSession(DateTime(2026, 10, 14));
+      await addMemo(other, '다른 일지 메모', tags: ['스매시']);
+      await narrow(tester, ['서브']);
+      // 조건을 한 번 바꾼 뒤에도, 그다음 일지 수정은 조건 변경으로 보지 않는다.
+      await tapEvaluation(tester, '못함');
+      await tapEvaluation(tester, '못함');
+      expect(find.widgetWithText(Tab, '메모 1 / 4'), findsOneWidget);
+
+      Future<void> setReviewed(bool value) async {
+        await (db.update(db.sessions)..where((t) => t.id.isNotValue(other)))
+            .write(SessionsCompanion(tagReviewed: Value(value)));
+        await tester.pumpAndSettle();
+      }
+
+      await setReviewed(false);
+      expect(memoTab(1), findsOneWidget);
+      expect(find.text('다른 일지 메모'), findsOneWidget);
+
+      await setReviewed(true);
+      expect(find.widgetWithText(Tab, '메모 1 / 4'), findsOneWidget);
+      expect(chipSelected(tester, '서브'), isTrue);
+
+      await closePage(tester);
+    });
+
+    testWidgets('접은 요약 카드의 머리에 좁혀 보는 태그를 쓴다', (tester) async {
+      await narrow(tester, ['서브', '리턴']);
+      expect(find.text('#리턴  #서브'), findsNothing);
+
+      await tester.tap(find.text('태그 요약'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('#리턴  #서브'), findsOneWidget);
+
+      await closePage(tester);
+    });
+  });
+
+  testWidgets('평가 토글은 여러 개 켜면 OR이고 터치 영역이 48dp다', (tester) async {
     final session = await addSession(DateTime(2026, 10, 13));
-    await addMemo(
-      session,
-      '못한 서브',
-      evaluation: MemoEvaluation.bad,
-      tags: ['서브'],
-    );
-    await addMemo(
-      session,
-      '못한 리턴',
-      orderIndex: 1,
-      evaluation: MemoEvaluation.bad,
-      tags: ['리턴'],
-    );
+    for (final (index, value) in MemoEvaluation.values.indexed) {
+      await addMemo(session, value.name, orderIndex: index, evaluation: value);
+    }
     await pumpPage(tester);
-    await tester.tap(find.text('태그 요약'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('리턴 1 ·'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(Tab, '메모 1 / 2'), findsOneWidget);
 
-    await applyEvaluation(tester, MemoEvaluation.bad);
-
+    await tapEvaluation(tester, '못함');
+    expect(memoTab(1), findsOneWidget);
+    await tapEvaluation(tester, '평가 없음');
     expect(memoTab(2), findsOneWidget);
+    expect(find.text('bad'), findsOneWidget);
+    expect(find.text('none'), findsOneWidget);
+    // 평가는 필터 버튼의 수에 넣지 않는다.
+    expect(filterButton('필터'), findsOneWidget);
+
+    for (final label in ['잘함', '못함', '물음표', '평가 없음']) {
+      final size = tester.getSize(evaluationToggle(label));
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+    }
 
     await closePage(tester);
   });
@@ -350,7 +477,7 @@ void main() {
     );
     await pumpPage(tester);
 
-    await applyEvaluation(tester, MemoEvaluation.bad);
+    await tapEvaluation(tester, '못함');
     await tester.tap(find.text('태그 요약'));
     await tester.pumpAndSettle();
 
@@ -407,6 +534,70 @@ void main() {
     expect(find.text('메모 0'), findsNothing);
     expect(tester.getTopLeft(find.text('태그 요약')).dy, summaryTop);
     expect(tester.getTopLeft(find.text('최신순')).dy, sortTop);
+
+    await closePage(tester);
+  });
+
+  testWidgets('목록은 조건이 바뀌면 맨 위에서 시작하고 탭을 다녀오면 그대로다', (tester) async {
+    final session = await addSession(DateTime(2026, 10, 13));
+    for (var i = 0; i < 40; i++) {
+      await addMemo(
+        session,
+        '메모 $i',
+        orderIndex: i,
+        evaluation: i.isEven ? MemoEvaluation.bad : MemoEvaluation.good,
+        tags: ['서브'],
+      );
+    }
+    await pumpPage(tester);
+
+    double offset() => tester
+        .state<ScrollableState>(
+          find
+              .ancestor(
+                of: find.byType(MemoResultCard).first,
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .pixels;
+    Future<void> scrollDown() async {
+      await tester.drag(
+        find.byType(MemoResultCard).at(2),
+        const Offset(0, -600),
+      );
+      await tester.pumpAndSettle();
+      expect(offset(), greaterThan(0));
+    }
+
+    await scrollDown();
+    final before = offset();
+    await tester.tap(find.text('태그 통계'));
+    await tester.pumpAndSettle();
+    await tester.tap(memoTab(40));
+    await tester.pumpAndSettle();
+    expect(offset(), before);
+    await tester.tap(find.text('태그 요약'));
+    await tester.pumpAndSettle();
+    expect(offset(), before);
+
+    await tapEvaluation(tester, '못함');
+    expect(offset(), 0);
+
+    // 전에 내려 둔 조건으로 되돌아와도 맨 위다.
+    await tapEvaluation(tester, '못함');
+    expect(offset(), 0);
+
+    await scrollDown();
+    await tester.tap(find.text('서브 40 ·'));
+    await tester.pumpAndSettle();
+    expect(offset(), 0);
+
+    await scrollDown();
+    await tester.tap(find.text('최신순'));
+    await tester.pumpAndSettle();
+    expect(offset(), 0);
 
     await closePage(tester);
   });
@@ -491,7 +682,7 @@ void main() {
     final second = await addSession(DateTime(2026, 10, 13));
     await addMemo(second, '잘한 메모', evaluation: MemoEvaluation.good);
     await pumpPage(tester);
-    await applyEvaluation(tester, MemoEvaluation.bad);
+    await tapEvaluation(tester, '못함');
 
     await openFilterSheet(tester);
 
@@ -615,7 +806,7 @@ void main() {
     await addMemo(session, '못한 메모', evaluation: MemoEvaluation.bad);
     await addMemo(session, '그냥 메모', orderIndex: 1);
     await pumpPage(tester);
-    await applyEvaluation(tester, MemoEvaluation.bad);
+    await tapEvaluation(tester, '못함');
     await openFilterSheet(tester);
     await tapText(tester, '레슨');
     await tapText(tester, '클레이');
@@ -756,23 +947,50 @@ void main() {
     await closePage(tester);
   });
 
-  testWidgets('결과가 없으면 안내와 필터 초기화를 보여주고 바로 적용한다', (tester) async {
-    final session = await addSession(DateTime(2026, 10, 13));
-    await addMemo(session, '게임 메모');
-    await pumpPage(tester);
-    await openFilterSheet(tester);
-    await tapText(tester, '레슨');
-    await dismissSheet(tester);
+  group('결과가 없을 때', () {
+    /// 요약 막대에도 `필터 초기화`가 있어서 탭 안에서만 찾는다.
+    Finder inTab(String text) {
+      return find.descendant(
+        of: find.byType(TabBarView),
+        matching: find.text(text),
+      );
+    }
 
-    expect(find.text('조건에 맞는 메모가 없어요.'), findsOneWidget);
+    testWidgets('조건이 없으면 문구만 보여준다', (tester) async {
+      await pumpPage(tester);
 
-    // 요약 막대와 빈 상태에 하나씩 있다.
-    await tester.tap(find.text('필터 초기화').last);
-    await tester.pumpAndSettle();
+      expect(find.text('조건에 맞는 메모가 없어요.'), findsOneWidget);
+      expect(inTab('평가 선택 해제'), findsNothing);
+      expect(inTab('필터 초기화'), findsNothing);
+      expect(evaluationToggle('못함'), findsOneWidget);
+      expect(find.text('최신순'), findsNothing);
 
-    expect(find.text('게임 메모'), findsOneWidget);
-    expect(filterButton('필터'), findsOneWidget);
+      await closePage(tester);
+    });
 
-    await closePage(tester);
+    testWidgets('걸린 조건마다 푸는 버튼이 나오고 바로 적용한다', (tester) async {
+      final session = await addSession(DateTime(2026, 10, 13));
+      await addMemo(session, '게임 메모');
+      await pumpPage(tester);
+      await openFilterSheet(tester);
+      await tapText(tester, '레슨');
+      await dismissSheet(tester);
+      expect(inTab('평가 선택 해제'), findsNothing);
+      expect(inTab('필터 초기화'), findsOneWidget);
+
+      await tapEvaluation(tester, '못함');
+      expect(inTab('평가 선택 해제'), findsOneWidget);
+
+      await tester.tap(inTab('필터 초기화'));
+      await tester.pumpAndSettle();
+      expect(inTab('필터 초기화'), findsNothing);
+      expect(filterButton('필터'), findsOneWidget);
+
+      await tester.tap(inTab('평가 선택 해제'));
+      await tester.pumpAndSettle();
+      expect(find.text('게임 메모'), findsOneWidget);
+
+      await closePage(tester);
+    });
   });
 }

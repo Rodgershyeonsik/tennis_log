@@ -140,12 +140,14 @@ final class SearchTagHierarchyProvider
 String _$searchTagHierarchyHash() =>
     r'bdea38911ea965f3eb93ec356ea501db652f273b';
 
-/// 통계 탭이 쓰는 메모 전체. 평가·태그 필터는 적용하지 않는다.
+/// 세션 조건에 맞는 세션의 메모 전체. 통계 탭의 세션 목록이 평가로 줄지 않도록 평가는
+/// [searchStats]에서 적용한다.
 
 @ProviderFor(statsMemos)
 final statsMemosProvider = StatsMemosProvider._();
 
-/// 통계 탭이 쓰는 메모 전체. 평가·태그 필터는 적용하지 않는다.
+/// 세션 조건에 맞는 세션의 메모 전체. 통계 탭의 세션 목록이 평가로 줄지 않도록 평가는
+/// [searchStats]에서 적용한다.
 
 final class StatsMemosProvider
     extends
@@ -155,7 +157,8 @@ final class StatsMemosProvider
           Stream<List<SearchMemo>>
         >
     with $FutureModifier<List<SearchMemo>>, $StreamProvider<List<SearchMemo>> {
-  /// 통계 탭이 쓰는 메모 전체. 평가·태그 필터는 적용하지 않는다.
+  /// 세션 조건에 맞는 세션의 메모 전체. 통계 탭의 세션 목록이 평가로 줄지 않도록 평가는
+  /// [searchStats]에서 적용한다.
   StatsMemosProvider._()
     : super(
         from: null,
@@ -228,7 +231,7 @@ final class SearchStatsProvider
   }
 }
 
-String _$searchStatsHash() => r'bc6bdd357e1b7d16c593ab53a0943bcc6ef5b536';
+String _$searchStatsHash() => r'20c2427952b5e5ab50f9c375253cf436d3a4940c';
 
 /// 세션 상세 시트. 일지가 지워졌으면 null이다.
 

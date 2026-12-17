@@ -28,6 +28,16 @@ void main() {
     });
   });
 
+  test('통계 제목의 평가는 토글 순서로 잇는다', () {
+    const good = MemoEvaluation.good;
+    const bad = MemoEvaluation.bad;
+
+    expect(evaluationsTitleLabel({}), isEmpty);
+    expect(evaluationsTitleLabel({bad}), '못함');
+    expect(evaluationsTitleLabel({bad, good}), '잘함·못함');
+    expect(evaluationsTitleLabel({MemoEvaluation.none}), '평가 없음');
+  });
+
   group('요약 막대', () {
     String summaryOf(SearchFilter filter) {
       return activeFilterLabels(

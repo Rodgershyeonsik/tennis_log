@@ -163,7 +163,7 @@ void main() {
     await addTagged();
     await pumpPage(tester);
 
-    expect(find.text('26/10/10 토 – 26/10/11 일'), findsOneWidget);
+    expect(find.text('26/10/10 – 26/10/11'), findsOneWidget);
     expect(find.text('26/10/11 일'), findsOneWidget);
     expect(selectedCounts(tester), [1, 0, 0, 1]);
     expect(find.text('10/10'), findsOneWidget);
@@ -175,8 +175,7 @@ void main() {
     await addSessions(1);
     await pumpPage(tester);
 
-    // 기간과 선택한 세션 줄
-    expect(find.text('26/10/1 목'), findsNWidgets(2));
+    expect(find.text('26/10/1'), findsOneWidget);
     expect(find.textContaining('–'), findsNothing);
 
     await closePage(tester);
@@ -306,22 +305,115 @@ void main() {
     await closePage(tester);
   });
 
-  testWidgets('평가 필터는 통계에 적용하지 않고 안내만 보여준다', (tester) async {
+  Future<void> tapEvaluation(WidgetTester tester, String label) async {
+    await tester.tap(find.byTooltip(label));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('평가를 켜면 그 평가만 세고 세션과 선택은 그대로다', (tester) async {
     await addTagged();
     await pumpPage(tester);
-    expect(find.textContaining('통계에 적용되지 않아요'), findsNothing);
     await tester.tap(find.text('10/10'));
     await tester.pumpAndSettle();
 
-    await applyFilter(
-      tester,
-      const SearchFilter(evaluations: {MemoEvaluation.good}),
-    );
+    await tapEvaluation(tester, '잘함');
 
-    expect(find.text('평가·태그 필터는 통계에 적용되지 않아요'), findsOneWidget);
-    expect(find.text('26/10/10 토 – 26/10/11 일'), findsOneWidget);
-    // 세션 목록이 그대로라 선택도 그대로다.
-    expect(selectedCounts(tester), [0, 1, 0, 0]);
+    expect(find.text('26/10/10 – 26/10/11'), findsOneWidget);
+    expect(find.text('26/10/10 토'), findsOneWidget);
+    expect(selectedCounts(tester), [0]);
+    expect(find.text('잘함 메모 1건에 달린 태그'), findsOneWidget);
+    expect(find.textContaining('적용되지 않아요'), findsNothing);
+
+    await tapEvaluation(tester, '못함');
+
+    expect(selectedCounts(tester), [0, 1]);
+    expect(find.text('잘함·못함 메모 2건에 달린 태그'), findsOneWidget);
+
+    await pickChartTag(tester, '#포핸드');
+    expect(find.text('#포핸드 잘함·못함 메모 1건에 같이 달린 태그'), findsOneWidget);
+
+    await closePage(tester);
+  });
+
+  testWidgets('평가는 두 탭이 함께 쓴다', (tester) async {
+    await addTagged();
+    await pumpPage(tester);
+    await tapEvaluation(tester, '잘함');
+
+    expect(find.widgetWithText(Tab, '메모 1'), findsOneWidget);
+
+    await closePage(tester);
+  });
+
+  testWidgets('세션 보기는 고른 태그와 평가의 메모를 먼저 보여주고 나머지는 접는다', (tester) async {
+    final id = await addSession(DateTime(2026, 10, 10));
+    await addMemo(id, '못한 서브', evaluation: MemoEvaluation.bad, tags: ['서브']);
+    await addMemo(
+      id,
+      '잘한 포핸드',
+      orderIndex: 1,
+      evaluation: MemoEvaluation.good,
+      tags: ['포핸드'],
+    );
+    await addMemo(
+      id,
+      '못한 포핸드',
+      orderIndex: 2,
+      evaluation: MemoEvaluation.bad,
+      tags: ['포핸드'],
+    );
+    await pumpPage(tester);
+    await pickChartTag(tester, '#포핸드');
+    await tapEvaluation(tester, '못함');
+    await tester.tap(find.text('세션 보기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('#포핸드 못함 메모 1'), findsOneWidget);
+    expect(find.text('못한 포핸드'), findsOneWidget);
+    expect(find.text('못한 서브'), findsNothing);
+
+    await tester.tap(find.text('같은 세션 다른 메모 2개 펼쳐보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('못한 서브'), findsOneWidget);
+    expect(find.text('잘한 포핸드'), findsOneWidget);
+
+    await closePage(tester);
+  });
+
+  testWidgets('세션 보기는 맞는 메모가 없으면 0건으로 쓰고 나머지를 접는다', (tester) async {
+    await addSessions(1);
+    await pumpPage(tester);
+    await tapEvaluation(tester, '못함');
+    await tester.tap(find.text('세션 보기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('못함 메모 0'), findsOneWidget);
+    expect(find.text('같은 세션 다른 메모 1개 펼쳐보기'), findsOneWidget);
+
+    await closePage(tester);
+  });
+
+  testWidgets('평가를 바꿔도 차트 스크롤을 유지한다', (tester) async {
+    await addSessions(12);
+    await pumpPage(tester);
+    await tester.drag(chartList(), const Offset(100, 0));
+    await tester.pumpAndSettle();
+    final offset = chartOffset(tester);
+    expect(offset, greaterThan(0));
+
+    await tapEvaluation(tester, '못함');
+
+    expect(chartOffset(tester), offset);
+
+    await closePage(tester);
+  });
+
+  testWidgets('세션이 없으면 토글을 숨기고, 조건도 없으면 문구만 보여준다', (tester) async {
+    await pumpPage(tester);
+
+    expect(find.text('조건에 맞는 세션이 없어요.'), findsOneWidget);
+    expect(find.text('필터 초기화'), findsNothing);
+    expect(find.byTooltip('못함'), findsNothing);
 
     await closePage(tester);
   });
@@ -538,6 +630,33 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('태그 통계'));
       await tester.pumpAndSettle();
+      expect(find.text('못함 순'), findsOneWidget);
+
+      await closePage(tester);
+    });
+
+    testWidgets('평가를 하나만 켜면 정렬을 숨기고 끄면 고른 정렬로 돌아온다', (tester) async {
+      await addTagged();
+      await pumpPage(tester);
+      await tester.tap(find.byTooltip('정렬'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('못함 순').last);
+      await tester.pumpAndSettle();
+
+      await tapEvaluation(tester, '잘함');
+      expect(find.byTooltip('정렬'), findsNothing);
+
+      await tapEvaluation(tester, '물음표');
+      expect(find.text('많이 쓴 순'), findsOneWidget);
+      await tester.tap(find.byTooltip('정렬'));
+      await tester.pumpAndSettle();
+      expect(find.text('잘함 순'), findsOneWidget);
+      expect(find.text('못함 순'), findsNothing);
+      await tester.tap(find.text('많이 쓴 순').first, warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      await tapEvaluation(tester, '잘함');
+      await tapEvaluation(tester, '물음표');
       expect(find.text('못함 순'), findsOneWidget);
 
       await closePage(tester);

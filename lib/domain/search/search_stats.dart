@@ -16,15 +16,16 @@ typedef SessionTrendItem = ({
 
 /// 태그 통계 탭의 집계.
 ///
-/// 받은 메모 전체에서 세션 목록을 구하고, 그중 차트 태그가 붙은 메모만
+/// 받은 메모 전체에서 세션 목록을 구하고, 그중 고른 평가이고 차트 태그가 붙은 메모만
 /// [chartMemos]로 추린다. 차트와 같이 달린 태그는 모두 [chartMemos]로 계산한다.
 class SearchStats {
   /// `memos`는 평가·태그로 거르지 않은 메모여야 한다(`SearchFilter.sessionOnly`).
-  /// `chartTagId`가 null이면 메모를 거르지 않는다.
+  /// `chartTagId`가 null이면 태그로, `evaluations`가 비었으면 평가로 거르지 않는다.
   SearchStats({
     required this._memos,
     required this._hierarchy,
     this._chartTagId,
+    this._evaluations = const {},
   });
 
   static const _usageCategories = [
@@ -36,8 +37,15 @@ class SearchStats {
   final List<SearchMemo> _memos;
   final TagHierarchy _hierarchy;
   final int? _chartTagId;
+  final Set<MemoEvaluation> _evaluations;
 
-  /// 차트 태그 또는 그 자손이 붙은 메모.
+  /// 고른 평가의 메모. 세션 목록은 이것이 아니라 [_memos]에서 구한다. 고른 평가의
+  /// 메모가 없는 세션도 0건으로 남아야 하기 때문이다.
+  late final List<SearchMemo> _ratedMemos = _evaluations.isEmpty
+      ? _memos
+      : _memos.where((memo) => _evaluations.contains(memo.evaluation)).toList();
+
+  /// [_ratedMemos] 중 차트 태그 또는 그 자손이 붙은 메모.
   late final List<SearchMemo> chartMemos = _findChartMemos();
 
   /// 세션별 평가 건수. 오래된 세션이 앞이다.
@@ -57,7 +65,8 @@ class SearchStats {
     return max(2, highest.isOdd ? highest + 1 : highest);
   }
 
-  int get totalMemoCount => _memos.length;
+  /// 차트 태그와 상관없이 고른 평가의 메모 수.
+  int get totalMemoCount => _ratedMemos.length;
 
   /// [chartMemos]에 직접 붙은 태그를 카테고리별로 묶는다. 차트 태그 자신은 뺀다.
   Map<TagCategory, List<TagSummaryItem>> relatedTags() {
@@ -68,9 +77,22 @@ class SearchStats {
     );
   }
 
-  /// 차트 태그와 상관없이 메모 전체에 직접 붙은 기술·폼·상황 태그.
+  /// 고른 평가에서 순서가 달라지는 정렬만 추린다. 평가를 하나만 고르면 모든 정렬이 메모 수
+  /// 순과 같고, 고르지 않은 평가의 건수는 모두 0이다.
+  List<TagUsageSort> get usageSorts {
+    if (_evaluations.isEmpty) return TagUsageSort.values;
+    return [
+      TagUsageSort.count,
+      if (_evaluations.length > 1) ...[
+        if (_evaluations.contains(MemoEvaluation.good)) TagUsageSort.good,
+        if (_evaluations.contains(MemoEvaluation.bad)) TagUsageSort.bad,
+      ],
+    ];
+  }
+
+  /// 차트 태그와 상관없이 고른 평가의 메모 전체에 직접 붙은 기술·폼·상황 태그.
   Map<TagCategory, List<TagSummaryItem>> usedTags(TagUsageSort sort) {
-    final items = SearchAggregator.summarize(_memos, _hierarchy)
+    final items = SearchAggregator.summarize(_ratedMemos, _hierarchy)
       ..sort((a, b) {
         final byKey = _sortKey(b, sort).compareTo(_sortKey(a, sort));
         if (byKey != 0) return byKey;
@@ -88,6 +110,14 @@ class SearchStats {
       chartMemos.where((memo) => memo.tagIds.contains(tagId)).toList(),
       MemoSort.newest,
     );
+  }
+
+  /// 그 세션의 메모 중 [chartMemos]에 든 것의 id. 차트의 건수와 개수가 같다.
+  Set<int> chartMemoIdsOf(int sessionId) {
+    return {
+      for (final memo in chartMemos)
+        if (memo.session.id == sessionId) memo.id,
+    };
   }
 
   /// [memos]의 세션 목록. 오래된 세션이 앞이다.
@@ -112,10 +142,10 @@ class SearchStats {
 
   List<SearchMemo> _findChartMemos() {
     final tagId = _chartTagId;
-    if (tagId == null) return _memos;
+    if (tagId == null) return _ratedMemos;
 
     final ids = _hierarchy.withDescendants(tagId);
-    return _memos.where((memo) => memo.tagIds.any(ids.contains)).toList();
+    return _ratedMemos.where((memo) => memo.tagIds.any(ids.contains)).toList();
   }
 
   List<SessionTrendItem> _buildSessions() {

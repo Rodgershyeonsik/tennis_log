@@ -24,6 +24,19 @@ String searchScopeLabel(SearchScope scope) {
   };
 }
 
+/// 평가 조건의 표기. 일지 화면의 `없음`은 조건으로 쓰면 뜻이 흐려서 풀어 쓴다.
+String evaluationFilterLabel(MemoEvaluation value) {
+  return value == MemoEvaluation.none ? '평가 없음' : value.label;
+}
+
+/// 통계 제목에 쓸 켠 평가의 표기. 토글 순서다. 예: `잘함·못함`. 안 켰으면 비어 있다.
+String evaluationsTitleLabel(Set<MemoEvaluation> evaluations) {
+  return [
+    for (final value in MemoEvaluation.values)
+      if (evaluations.contains(value)) evaluationFilterLabel(value),
+  ].join('·');
+}
+
 String indoorFilterLabel(bool isIndoor) => isIndoor ? '실내' : '야외';
 
 String conditionFilterLabel(int? score) {

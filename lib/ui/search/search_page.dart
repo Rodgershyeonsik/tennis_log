@@ -11,8 +11,7 @@ import 'widgets/stats_tab.dart';
 
 /// 조회 화면. 탭 화면이라 뒤로가기 버튼이 없다.
 ///
-/// 메모 탭과 태그 통계 탭은 범위와 세션 단위 필터를 함께 쓴다. 평가·태그 필터는
-/// 메모 탭에만 적용된다.
+/// 메모 탭과 태그 통계 탭은 세션 조건과 평가를 함께 쓴다.
 class SearchPage extends ConsumerWidget {
   const SearchPage({super.key});
 
@@ -26,6 +25,13 @@ class SearchPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(searchResultsProvider, (_, next) {
+      // 다시 읽는 동안의 값은 이전 조건의 결과라서 건너뛴다.
+      if (next case AsyncData(:final value, isLoading: false)) {
+        ref.read(searchProvider.notifier).keepSummaryTagsIn(value);
+      }
+    });
+
     final theme = Theme.of(context);
     final memos = ref.watch(searchResultsProvider).value;
     final summaryTagIds = ref.watch(

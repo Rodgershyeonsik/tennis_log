@@ -16,6 +16,8 @@ class SessionTrendCard extends StatelessWidget {
     required this.aggregates,
     required this.hierarchy,
     required this.chartTagId,
+    required this.evaluations,
+    required this.memoFilterLabel,
     required this.selectedSessionId,
     required this.onChartTagChanged,
     required this.onSelectSession,
@@ -25,6 +27,13 @@ class SessionTrendCard extends StatelessWidget {
   final SearchStats aggregates;
   final TagHierarchy hierarchy;
   final int? chartTagId;
+
+  /// 켠 평가. [aggregates]에는 이미 적용돼 있고, 선택한 세션 줄에 어떤 평가를 쓸지
+  /// 정한다. 비었으면 모두 쓴다.
+  final Set<MemoEvaluation> evaluations;
+
+  /// 고른 차트 태그와 평가의 표기. 예: `#포핸드 못함`. 둘 다 안 골랐으면 null이다.
+  final String? memoFilterLabel;
 
   /// null이면 최신 세션이다.
   final int? selectedSessionId;
@@ -39,6 +48,8 @@ class SessionTrendCard extends StatelessWidget {
       (item) => item.session.id == selectedSessionId,
       orElse: () => sessions.last,
     );
+    final filterLabel = memoFilterLabel;
+    final memoIds = aggregates.chartMemoIdsOf(selected.session.id);
 
     return Card(
       child: Padding(
@@ -82,7 +93,17 @@ class SessionTrendCard extends StatelessWidget {
               onSelect: onSelectSession,
             ),
             const SizedBox(height: 12),
-            _SelectedSessionRow(item: selected),
+            _SelectedSessionRow(
+              item: selected,
+              evaluations: evaluations,
+              // 고른 조건이 없으면 세션의 메모를 모두 펼쳐 보여준다.
+              focus: filterLabel == null
+                  ? null
+                  : (
+                      label: '$filterLabel 메모 ${memoIds.length}',
+                      memoIds: memoIds,
+                    ),
+            ),
           ],
         ),
       ),
@@ -91,9 +112,15 @@ class SessionTrendCard extends StatelessWidget {
 }
 
 class _SelectedSessionRow extends StatelessWidget {
-  const _SelectedSessionRow({required this.item});
+  const _SelectedSessionRow({
+    required this.item,
+    required this.evaluations,
+    required this.focus,
+  });
 
   final SessionTrendItem item;
+  final Set<MemoEvaluation> evaluations;
+  final SessionMemoFocus? focus;
 
   @override
   Widget build(BuildContext context) {
@@ -124,17 +151,21 @@ class _SelectedSessionRow extends StatelessWidget {
                     ),
                   ),
                   for (final value in MemoEvaluation.values)
-                    EvaluationCount(
-                      value: value,
-                      count: item.evaluations.countOf(value),
-                    ),
+                    if (evaluations.isEmpty || evaluations.contains(value))
+                      EvaluationCount(
+                        value: value,
+                        count: item.evaluations.countOf(value),
+                      ),
                 ],
               ),
             ),
           ),
           TextButton(
-            onPressed: () =>
-                showSessionDetailSheet(context, sessionId: item.session.id),
+            onPressed: () => showSessionDetailSheet(
+              context,
+              sessionId: item.session.id,
+              focus: focus,
+            ),
             style: TextButton.styleFrom(
               padding: const EdgeInsets.only(left: 10, right: 6),
             ),

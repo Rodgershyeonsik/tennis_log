@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 
-/// 조건에 맞는 결과가 없을 때의 안내와 필터 초기화 버튼.
+/// 조건에 맞는 결과가 없을 때의 안내와, 걸린 조건을 푸는 버튼.
 class EmptyResult extends StatelessWidget {
-  const EmptyResult({super.key, required this.message, required this.onReset});
+  const EmptyResult({
+    super.key,
+    required this.message,
+    this.onClearEvaluations,
+    this.onResetFilter,
+  });
 
   final String message;
-  final VoidCallback onReset;
+
+  /// null이면 `평가 선택 해제`를 숨긴다.
+  final VoidCallback? onClearEvaluations;
+
+  /// null이면 `필터 초기화`를 숨긴다.
+  final VoidCallback? onResetFilter;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +32,21 @@ class EmptyResult extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          TextButton(onPressed: onReset, child: const Text('필터 초기화')),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              if (onClearEvaluations != null)
+                TextButton(
+                  onPressed: onClearEvaluations,
+                  child: const Text('평가 선택 해제'),
+                ),
+              if (onResetFilter != null)
+                TextButton(
+                  onPressed: onResetFilter,
+                  child: const Text('필터 초기화'),
+                ),
+            ],
+          ),
         ],
       ),
     );

@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../data/db/enums.dart';
 import '../../domain/search/search_aggregator.dart';
 import '../../domain/search/search_filter.dart';
+import '../../domain/search/search_models.dart';
 import 'search_state.dart';
 
 part 'search_notifier.g.dart';
@@ -13,13 +14,20 @@ class SearchNotifier extends _$SearchNotifier {
   static const minRecentSessionCount = 1;
   static const maxRecentSessionCount = 50;
 
+  /// 조건이 바뀐 뒤 아직 [keepSummaryTagsIn]으로 추리지 않았는지. 결과는 일지를 고쳐도
+  /// 새로 오므로, 조건이 바뀌어서 온 결과를 구분한다.
+  bool _filterChanged = false;
+
   @override
   SearchState build() => const SearchState();
 
-  /// 조건이 바뀌면 결과가 달라지므로 요약 칩으로 좁혀 본 상태도 푼다.
+  /// 요약 칩으로 좁혀 본 태그는 풀지 않는다. 새 결과가 오면 [keepSummaryTagsIn]이
+  /// 추린다.
   void applyFilter(SearchFilter filter) {
+    // 같은 조건이면 새 결과가 오지 않는다.
     if (filter == state.filter) return;
-    state = state.copyWith(filter: filter, summaryTagIds: const {});
+    _filterChanged = true;
+    state = state.copyWith(filter: filter);
   }
 
   /// 세션 조건만 기본값으로 되돌린다. 평가는 남긴다.
@@ -84,6 +92,36 @@ class SearchNotifier extends _$SearchNotifier {
 
   void setCueApplied(Set<CueApplied?> cueApplied) {
     applyFilter(state.filter.copyWith(cueApplied: cueApplied));
+  }
+
+  void toggleEvaluation(MemoEvaluation value) {
+    final evaluations = state.filter.evaluations;
+    applyFilter(
+      state.filter.copyWith(
+        evaluations: evaluations.contains(value)
+            ? evaluations.difference({value})
+            : {...evaluations, value},
+      ),
+    );
+  }
+
+  void clearEvaluations() {
+    applyFilter(state.filter.copyWith(evaluations: const {}));
+  }
+
+  /// 조건이 바뀐 뒤 처음 온 결과 [memos]에 없는 태그를 좁혀 보기에서 뺀다. 뺀 태그는
+  /// 나중에 다시 나타나도 꺼져 있다.
+  ///
+  /// 일지를 고쳐서 온 결과면 빼지 않는다. 고친 일지는 태그 확인을 마칠 때까지 결과에서
+  /// 빠져서, 태그를 그대로 두어도 칩이 잠시 없어질 수 있다.
+  void keepSummaryTagsIn(List<SearchMemo> memos) {
+    if (!_filterChanged) return;
+    _filterChanged = false;
+
+    final resultTagIds = {for (final memo in memos) ...memo.tagIds};
+    state = state.copyWith(
+      summaryTagIds: state.summaryTagIds.intersection(resultTagIds),
+    );
   }
 
   void toggleSummaryTag(int tagId) {

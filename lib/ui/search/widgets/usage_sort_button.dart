@@ -14,10 +14,13 @@ extension on TagUsageSort {
 class UsageSortButton extends StatefulWidget {
   const UsageSortButton({
     super.key,
+    required this.options,
     required this.sort,
     required this.onChanged,
   });
 
+  /// 메뉴에 보여줄 정렬.
+  final List<TagUsageSort> options;
   final TagUsageSort sort;
   final ValueChanged<TagUsageSort> onChanged;
 
@@ -75,7 +78,7 @@ class _UsageSortButtonState extends State<UsageSortButton> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       clipBehavior: Clip.antiAlias,
       itemBuilder: (context) => [
-        for (final sort in TagUsageSort.values) _item(context, sort),
+        for (final sort in widget.options) _item(context, sort),
       ],
       onOpened: () => _setOpen(true),
       onCanceled: () => _setOpen(false),

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/search/search_stats.dart';
 import '../../core/formatters.dart';
+import '../search_filter_labels.dart';
 import '../search_notifier.dart';
 import '../search_providers.dart';
 import '../sheets/tag_memo_sheet.dart';
 import '../stats_notifier.dart';
 import 'empty_result.dart';
+import 'evaluation_toggle_row.dart';
 import 'session_trend_card.dart';
 import 'tag_chip_section.dart';
 import 'usage_sort_button.dart';
@@ -45,23 +48,21 @@ class _StatsTabState extends ConsumerState<StatsTab>
     if (firstDate == null || lastDate == null) {
       return EmptyResult(
         message: '조건에 맞는 세션이 없어요.',
-        onReset: ref.read(searchProvider.notifier).resetSessionConditions,
+        onResetFilter: filter.hasSessionConditions
+            ? ref.read(searchProvider.notifier).resetSessionConditions
+            : null,
       );
     }
 
-    final first = Formatters.dateWithWeekday(firstDate);
-    final last = Formatters.dateWithWeekday(lastDate);
+    final first = Formatters.shortDate(firstDate);
+    final last = Formatters.shortDate(lastDate);
+    final period = first == last ? last : '$first – $last';
 
     String tagName(int tagId) => '#${hierarchy.tagOf(tagId)?.name ?? ''}';
 
     // 칩의 메모 시트. 제목은 차트 태그가 있으면 `#포핸드  #짧은공`, 없으면 `#짧은공`.
     void openSheet(int tagId) {
       final memos = aggregates.memosWithTag(tagId);
-      final sheetFirst = Formatters.shortDate(firstDate);
-      final sheetLast = Formatters.shortDate(lastDate);
-      final period = sheetFirst == sheetLast
-          ? sheetLast
-          : '$sheetFirst – $sheetLast';
 
       showTagMemoSheet(
         context,
@@ -73,65 +74,84 @@ class _StatsTabState extends ConsumerState<StatsTab>
     }
 
     // 차트 태그를 골랐으면 같이 달린 태그, 태그 전체이면 전체 메모에 달린 태그.
+    // 평가를 켰으면 제목의 `메모` 앞에 쓴다.
     final chartTagId = selection.chartTagId;
+    final evaluations = filter.evaluations;
+    final memoFilterLabel = chartTagId == null && evaluations.isEmpty
+        ? null
+        : [
+            if (chartTagId != null) tagName(chartTagId),
+            if (evaluations.isNotEmpty) evaluationsTitleLabel(evaluations),
+          ].join(' ');
+
+    // 고른 정렬이 지금 평가에서 뜻이 없으면 잠시 많이 쓴 순으로 보여준다. 고른 값은
+    // 남아서 평가를 끄면 돌아온다.
+    final usageSorts = aggregates.usageSorts;
+    final usageSort = usageSorts.contains(selection.usageSort)
+        ? selection.usageSort
+        : TagUsageSort.count;
+
     final tagChips = chartTagId != null
         ? TagChipSection(
             title:
-                '${tagName(chartTagId)} 메모 ${aggregates.chartMemos.length}건에 '
-                '같이 달린 태그',
+                '$memoFilterLabel 메모 ${aggregates.chartMemos.length}건에 같이 달린 태그',
             description: '칩을 누르면 두 태그가 함께 달린 메모를 시트로 보여줘요',
             groups: aggregates.relatedTags(),
             emptyMessage: '같이 달린 태그가 없어요.',
             onTapItem: (item) => openSheet(item.tagId),
           )
         : TagChipSection(
-            title: '전체 메모 ${aggregates.totalMemoCount}건에 달린 태그',
+            title:
+                '${memoFilterLabel ?? '전체'} 메모 ${aggregates.totalMemoCount}건에 달린 태그',
             description: '기술·폼·상황 태그만 보여줘요. 칩을 누르면 그 태그가 달린 메모를 시트로 보여줘요',
-            groups: aggregates.usedTags(selection.usageSort),
+            groups: aggregates.usedTags(usageSort),
             emptyMessage: '달린 태그가 없어요.',
             onTapItem: (item) => openSheet(item.tagId),
-            trailing: UsageSortButton(
-              sort: selection.usageSort,
-              onChanged: selectionNotifier.setUsageSort,
-            ),
+            trailing: usageSorts.length < 2
+                ? null
+                : UsageSortButton(
+                    options: usageSorts,
+                    sort: usageSort,
+                    onChanged: selectionNotifier.setUsageSort,
+                  ),
           );
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 필터 재구성 전까지의 임시 안내.
-          if (filter != filter.sessionOnly) ...[
-            Text(
-              '평가·태그 필터는 통계에 적용되지 않아요',
-              style: theme.textTheme.bodySmall?.copyWith(color: muted),
-            ),
-            const SizedBox(height: 8),
-          ],
-          Row(
-            spacing: 8,
-            children: [
-              Icon(Icons.calendar_today_outlined, size: 18, color: muted),
-              Flexible(
-                child: Text(
-                  aggregates.sessions.length == 1 ? last : '$first – $last',
+          EvaluationToggleRow(
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                Icon(Icons.calendar_today_outlined, size: 16, color: muted),
+                Text(
+                  period,
                   style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          SessionTrendCard(
-            aggregates: aggregates,
-            hierarchy: hierarchy,
-            chartTagId: selection.chartTagId,
-            selectedSessionId: selection.selectedSessionId,
-            onChartTagChanged: selectionNotifier.setChartTag,
-            onSelectSession: selectionNotifier.selectSession,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SessionTrendCard(
+              aggregates: aggregates,
+              hierarchy: hierarchy,
+              chartTagId: chartTagId,
+              evaluations: evaluations,
+              memoFilterLabel: memoFilterLabel,
+              selectedSessionId: selection.selectedSessionId,
+              onChartTagChanged: selectionNotifier.setChartTag,
+              onSelectSession: selectionNotifier.selectSession,
+            ),
           ),
           const SizedBox(height: 24),
-          tagChips,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: tagChips,
+          ),
         ],
       ),
     );

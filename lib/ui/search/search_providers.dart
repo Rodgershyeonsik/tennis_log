@@ -34,7 +34,8 @@ Stream<TagHierarchy> searchTagHierarchy(Ref ref) {
   return ref.watch(searchRepositoryProvider).watchTags().map(TagHierarchy.new);
 }
 
-/// 통계 탭이 쓰는 메모 전체. 평가·태그 필터는 적용하지 않는다.
+/// 세션 조건에 맞는 세션의 메모 전체. 통계 탭의 세션 목록이 평가로 줄지 않도록 평가는
+/// [searchStats]에서 적용한다.
 @Riverpod(keepAlive: true)
 Stream<List<SearchMemo>> statsMemos(Ref ref) {
   final filter = ref.watch(
@@ -51,12 +52,16 @@ SearchStats? searchStats(Ref ref) {
   final chartTagId = ref.watch(
     statsProvider.select((state) => state.chartTagId),
   );
+  final evaluations = ref.watch(
+    searchProvider.select((state) => state.filter.evaluations),
+  );
   if (memos == null || hierarchy == null) return null;
 
   return SearchStats(
     memos: memos,
     hierarchy: hierarchy,
     chartTagId: chartTagId,
+    evaluations: evaluations,
   );
 }
 

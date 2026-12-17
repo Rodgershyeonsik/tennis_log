@@ -11,15 +11,18 @@ import '../search_providers.dart';
 import '../widgets/memo_content.dart';
 import '../widgets/score_table.dart';
 
-/// 세션 상세 시트(읽기 전용). 세션 요약 카드 아래에 누른 메모를 먼저 보여주고, 같은 세션의 다른
-/// 메모는 접어 둔다. [memoId]를 넘기지 않으면 모든 메모를 쓴 순서대로 펼쳐 보여준다.
+/// 세션 상세 시트에서 먼저 보여줄 메모와 그 위의 라벨.
+typedef SessionMemoFocus = ({String label, Set<int> memoIds});
+
+/// 세션 상세 시트(읽기 전용). 세션 요약 카드 아래에 [focus]의 메모를 먼저 보여주고, 같은
+/// 세션의 다른 메모는 접어 둔다. [focus]가 없으면 모든 메모를 쓴 순서대로 펼쳐 보여준다.
 /// 펼치기 말고는 눌러도 아무 동작이 없다.
 ///
 /// 내비게이션 바까지 덮도록 루트 내비게이터에 띄운다.
 Future<void> showSessionDetailSheet(
   BuildContext context, {
   required int sessionId,
-  int? memoId,
+  SessionMemoFocus? focus,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -27,15 +30,15 @@ Future<void> showSessionDetailSheet(
     isScrollControlled: true,
     useSafeArea: true,
     builder: (context) =>
-        _SessionDetailSheet(sessionId: sessionId, memoId: memoId),
+        _SessionDetailSheet(sessionId: sessionId, focus: focus),
   );
 }
 
 class _SessionDetailSheet extends ConsumerWidget {
-  const _SessionDetailSheet({required this.sessionId, this.memoId});
+  const _SessionDetailSheet({required this.sessionId, this.focus});
 
   final int sessionId;
-  final int? memoId;
+  final SessionMemoFocus? focus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -66,7 +69,7 @@ class _SessionDetailSheet extends ConsumerWidget {
             16,
             24 + MediaQuery.paddingOf(context).bottom,
           ),
-          child: _DetailBody(detail: value, memoId: memoId),
+          child: _DetailBody(detail: value, focus: focus),
         );
       },
     );
@@ -76,12 +79,11 @@ class _SessionDetailSheet extends ConsumerWidget {
 /// 시트의 내용. 제목(날짜·시간·유형·장소) → 세션 요약(문장, 스코어) → 메모 순이고
 /// 사이를 구분선으로 나눈다.
 class _DetailBody extends StatelessWidget {
-  const _DetailBody({required this.detail, this.memoId});
+  const _DetailBody({required this.detail, this.focus});
 
   final SessionDetail detail;
 
-  /// 누른 메모. null이거나 그사이 지워졌으면 모든 메모를 펼쳐 보여준다.
-  final int? memoId;
+  final SessionMemoFocus? focus;
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +118,7 @@ class _DetailBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        _MemoList(memos: detail.memos, memoId: memoId),
+        _MemoList(memos: detail.memos, focus: focus),
       ],
     );
   }
@@ -337,13 +339,13 @@ TextSpan _wasSpan(String word) {
   return TextSpan(text: hasFinal ? '이었어요.' : '였어요.');
 }
 
-/// 누른 메모를 맨 위에 두고, 같은 세션의 다른 메모는 펼치기 전까지 숨긴다. 누른 메모가
+/// [focus]의 메모를 맨 위에 두고, 같은 세션의 다른 메모는 펼치기 전까지 숨긴다. [focus]가
 /// 없으면 모든 메모를 쓴 순서대로 보여준다.
 class _MemoList extends StatefulWidget {
-  const _MemoList({required this.memos, this.memoId});
+  const _MemoList({required this.memos, this.focus});
 
   final List<SessionDetailMemo> memos;
-  final int? memoId;
+  final SessionMemoFocus? focus;
 
   @override
   State<_MemoList> createState() => _MemoListState();
@@ -354,60 +356,61 @@ class _MemoListState extends State<_MemoList> {
 
   @override
   Widget build(BuildContext context) {
-    final tapped = widget.memos.where((memo) => memo.id == widget.memoId);
+    final theme = Theme.of(context);
+    final memos = widget.memos;
+    final focusedIds = widget.focus?.memoIds ?? const <int>{};
+    final focused = memos.where((memo) => focusedIds.contains(memo.id));
+    // 먼저 보여줄 메모가 그사이 지워졌으면 접을 기준이 없으니 모두 보여준다. 처음부터
+    // 빈 집합이면 조건에 맞는 메모가 없다는 뜻이라 다른 메모를 접어 둔다.
+    final focus = focused.isEmpty && focusedIds.isNotEmpty
+        ? null
+        : widget.focus;
     final others = [
-      for (final memo in widget.memos)
-        if (memo.id != widget.memoId) memo,
+      for (final memo in memos)
+        if (!focusedIds.contains(memo.id)) memo,
     ];
-    // 누른 메모가 없거나 그사이 지워졌으면 접을 기준이 없으니 모두 보여준다.
-    final showOthers = tapped.isEmpty || _expanded;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        if (widget.memoId == null)
+        if (focus == null)
           Padding(
             // 세션 요약의 스코어 라벨과 왼쪽을 맞춘다.
             padding: const EdgeInsets.only(left: 6),
             child: Text(
-              '메모 ${widget.memos.length}',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              '메모 ${memos.length}',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
                 letterSpacing: 0.1,
               ),
             ),
-          ),
-        for (final memo in tapped)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 6,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text(
-                  '선택한 메모',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              _MemoItem(memo: memo),
-            ],
-          ),
-        if (tapped.isNotEmpty && others.isNotEmpty)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => setState(() => _expanded = !_expanded),
-              icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
-              label: Text(
-                _expanded ? '다른 메모 접기' : '같은 세션 다른 메모 ${others.length}개 펼쳐보기',
+          )
+        else ...[
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              focus.label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
-        if (showOthers)
+          for (final memo in focused) _MemoItem(memo: memo),
+          if (others.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _expanded = !_expanded),
+                icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+                label: Text(
+                  _expanded ? '다른 메모 접기' : '같은 세션 다른 메모 ${others.length}개 펼쳐보기',
+                ),
+              ),
+            ),
+        ],
+        if (focus == null || _expanded)
           for (final memo in others) _MemoItem(memo: memo),
       ],
     );

@@ -104,11 +104,16 @@ void main() {
     ];
   }
 
-  SearchStats stats(List<SearchMemo> memos, {int? chartTagId}) {
+  SearchStats stats(
+    List<SearchMemo> memos, {
+    int? chartTagId,
+    Set<MemoEvaluation> evaluations = const {},
+  }) {
     return SearchStats(
       memos: memos,
       hierarchy: hierarchy,
       chartTagId: chartTagId,
+      evaluations: evaluations,
     );
   }
 
@@ -127,6 +132,7 @@ void main() {
         today: DateTime(2026, 11, 24),
       ),
       chartTagId: chartTagId,
+      evaluations: filter.evaluations,
     );
   }
 
@@ -143,20 +149,22 @@ void main() {
   }
 
   group('데이터 범위', () {
-    test('평가 필터는 적용하지 않는다', () {
-      final result = filteredStats(const SearchFilter(evaluations: {good}), [
-        memo([], evaluation: good, of: s1),
+    test('평가는 메모에만 적용하고 그 평가가 없는 세션도 0건으로 남는다', () {
+      final result = filteredStats(const SearchFilter(evaluations: {bad}), [
+        ...memos(2, [], evaluation: good, of: s1),
         memo([], evaluation: bad, of: s1),
+        memo([], evaluation: none, of: s1),
         memo([], evaluation: bad, of: s2),
         memo([], evaluation: good, of: s3),
       ]);
 
       expect(sessionIds(result), [1, 2, 3]);
       expect(result.sessions.map((item) => item.evaluations), const [
-        EvaluationCounts(good: 1, bad: 1),
         EvaluationCounts(bad: 1),
-        EvaluationCounts(good: 1),
+        EvaluationCounts(bad: 1),
+        EvaluationCounts(),
       ]);
+      expect(result.totalMemoCount, 2);
     });
 
     test('태그 필터는 적용하지 않고 차트 태그만 본다', () {
@@ -273,6 +281,19 @@ void main() {
       expect(stats(memos(4, [])).axisMax, 4);
     });
 
+    test('세로축 최대값은 고른 평가의 메모로 계산한다', () {
+      final result = stats(
+        [
+          ...memos(3, [], evaluation: bad, of: s1),
+          ...memos(5, [], evaluation: good, of: s1),
+          memo([], evaluation: bad, of: s2),
+        ],
+        evaluations: {bad},
+      );
+
+      expect(result.axisMax, 4);
+    });
+
     test('세로축 최대값은 2보다 작지 않다', () {
       final single = [
         memo([forehand], of: s1),
@@ -347,6 +368,29 @@ void main() {
           ),
         ],
       });
+    });
+
+    test('고른 평가의 메모만 세고 칩의 메모도 같다', () {
+      final a = memo([forehand, shortBall], evaluation: bad);
+      final result = stats(
+        [
+          a,
+          memo([forehand, shortBall], evaluation: good),
+        ],
+        chartTagId: forehand,
+        evaluations: {bad},
+      );
+
+      expect(
+        result.relatedTags()[TagCategory.situation]!.single,
+        const TagSummaryItem(
+          tagId: shortBall,
+          name: '짧은공',
+          count: 1,
+          evaluations: EvaluationCounts(bad: 1),
+        ),
+      );
+      expect(result.memosWithTag(shortBall), [a]);
     });
 
     test('카테고리 순서는 기술, 폼, 풋워크, 상황, 몸, 컨디션이다', () {
@@ -505,6 +549,21 @@ void main() {
       expect(names(result.usedTags(TagUsageSort.good)), {
         TagCategory.technique: ['백핸드', '서브'],
       });
+    });
+
+    test('고른 평가에서 순서가 달라지는 정렬만 남긴다', () {
+      List<TagUsageSort> sortsOf(Set<MemoEvaluation> evaluations) {
+        return stats(rated, evaluations: evaluations).usageSorts;
+      }
+
+      expect(sortsOf({}), TagUsageSort.values);
+      expect(sortsOf({bad}), [TagUsageSort.count]);
+      expect(sortsOf({good, bad}), TagUsageSort.values);
+      expect(sortsOf({good, question}), [
+        TagUsageSort.count,
+        TagUsageSort.good,
+      ]);
+      expect(sortsOf({question, none}), [TagUsageSort.count]);
     });
 
     test('차트 태그가 없으면 칩의 메모는 전체 메모에서 고른다', () {

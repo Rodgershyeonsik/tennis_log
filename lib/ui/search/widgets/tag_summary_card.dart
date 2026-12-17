@@ -4,7 +4,8 @@ import '../../../domain/search/search_aggregator.dart';
 import 'tag_summary_chip.dart';
 
 /// 메모 탭의 요약 카드. 결과 메모의 태그별 건수를 보여주고, 칩을 누르면 결과 안에서
-/// 그 태그의 메모만 좁혀 본다. 머리를 누르면 칩들을 접고 편다.
+/// 그 태그의 메모만 좁혀 본다. 머리를 누르면 칩들을 접고 편다. 접혀 있으면 좁혀 보는
+/// 태그를 머리에 쓴다.
 ///
 /// 화면 상단에 고정되므로, 태그가 많아도 메모 목록의 자리를 남기도록 펼친 높이에
 /// 상한을 두고 그 안에서 세로로 스크롤한다.
@@ -32,6 +33,10 @@ class TagSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final selectedNames = [
+      for (final item in items)
+        if (selectedTagIds.contains(item.tagId)) '#${item.name}',
+    ];
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -45,9 +50,18 @@ class TagSummaryCard extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
+                  spacing: 8,
                   children: [
+                    Text('태그 요약', style: theme.textTheme.labelLarge),
                     Expanded(
-                      child: Text('태그 요약', style: theme.textTheme.labelLarge),
+                      child: Text(
+                        expanded ? '' : selectedNames.join('  '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
                     ),
                     Icon(
                       expanded ? Icons.expand_less : Icons.expand_more,
