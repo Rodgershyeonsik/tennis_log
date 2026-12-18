@@ -175,11 +175,13 @@ class _FilterSheet extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 4, right: 8),
                       child: Text(
-                        activeFilterLabels(
-                          filter,
-                          placeNames: ref.watch(searchPlaceNamesProvider),
-                          includeDefaults: true,
-                        ).join(' · '),
+                        joinFilterLabels(
+                          activeFilterLabels(
+                            filter,
+                            placeNames: ref.watch(searchPlaceNamesProvider),
+                            includeDefaults: true,
+                          ),
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(

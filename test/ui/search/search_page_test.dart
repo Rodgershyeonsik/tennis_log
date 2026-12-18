@@ -8,6 +8,7 @@ import 'package:tennis_log/data/db/app_database.dart';
 import 'package:tennis_log/data/db/database_provider.dart';
 import 'package:tennis_log/data/db/enums.dart';
 import 'package:tennis_log/data/repositories/tag_repository.dart';
+import 'package:tennis_log/ui/search/search_filter_labels.dart';
 import 'package:tennis_log/ui/search/search_notifier.dart';
 import 'package:tennis_log/ui/search/search_page.dart';
 import 'package:tennis_log/ui/search/widgets/memo_result_card.dart';
@@ -671,7 +672,7 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('게임 메모'), findsNothing);
     expect(tester.widget<FilterChip>(filterButton('필터 1')).selected, isTrue);
-    expect(find.text('레슨'), findsOneWidget);
+    expect(find.text(summaryText('레슨')), findsOneWidget);
 
     await closePage(tester);
   });
@@ -736,7 +737,7 @@ void main() {
     await openFilterSheet(tester);
     final summary = find.descendant(
       of: find.byType(BottomSheet),
-      matching: find.text('최근 10세션 · 랠리 / 연습'),
+      matching: find.text(summaryText('최근 10세션 · 랠리 / 연습')),
     );
 
     await tapText(tester, '최근 N세션');
@@ -745,7 +746,7 @@ void main() {
 
     await tapText(tester, '필터 초기화');
     expect(summary, findsNothing);
-    expect(find.text('전체 기간 · 모든 세션'), findsOneWidget);
+    expect(find.text(summaryText('전체 기간 · 모든 세션')), findsOneWidget);
 
     await closePage(tester);
   });
@@ -789,14 +790,14 @@ void main() {
     await tapText(tester, '기간');
     await tester.tap(find.widgetWithText(TextButton, '닫기'));
     await tester.pumpAndSettle();
-    expect(find.text('최근 1개월'), findsOneWidget);
+    expect(find.text(summaryText('최근 1개월')), findsOneWidget);
 
     await openFilterSheet(tester);
     await tapText(tester, '최근 N세션');
 
     expect(find.text('7세션'), findsOneWidget);
-    expect(find.text('최근 7세션'), findsOneWidget);
-    expect(find.text('최근 7세션 · 모든 세션'), findsOneWidget);
+    expect(find.text(summaryText('최근 7세션')), findsOneWidget);
+    expect(find.text(summaryText('최근 7세션 · 모든 세션')), findsOneWidget);
 
     await closePage(tester);
   });
@@ -813,7 +814,7 @@ void main() {
     await dismissSheet(tester);
     expect(find.text('조건에 맞는 메모가 없어요.'), findsOneWidget);
 
-    await tester.tap(find.text('레슨 · 클레이'));
+    await tester.tap(find.text(summaryText('레슨 · 클레이')));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
 
@@ -822,7 +823,7 @@ void main() {
     expect(isSelected(tester, '모든 세션'), isTrue);
     expect(isSelected(tester, '클레이'), isFalse);
     expect(filterButton('필터'), findsOneWidget);
-    expect(find.text('레슨 · 클레이'), findsNothing);
+    expect(find.text(summaryText('레슨 · 클레이')), findsNothing);
     expect(memoTab(1), findsOneWidget);
 
     await closePage(tester);
@@ -863,8 +864,11 @@ void main() {
 
     expect(chip('남산 코트, 귀뚜라미 실내').selected, isTrue);
     expect(placeWidth('남산 코트, 귀뚜라미 실내'), greaterThan(oneName));
-    expect(find.text('남산 코트 · 귀뚜라미 실내'), findsOneWidget);
-    expect(find.text('전체 기간 · 모든 세션 · 남산 코트 · 귀뚜라미 실내'), findsOneWidget);
+    expect(find.text(summaryText('남산 코트 · 귀뚜라미 실내')), findsOneWidget);
+    expect(
+      find.text(summaryText('전체 기간 · 모든 세션 · 남산 코트 · 귀뚜라미 실내')),
+      findsOneWidget,
+    );
     expect(chip('클레이').selected, isFalse);
     expect(chip('클레이').onSelected, isNull);
     expect(chip('실내').onSelected, isNull);
@@ -890,7 +894,8 @@ void main() {
       tester.element(find.byType(SearchPage)),
     ).read(searchProvider.notifier);
 
-    Future<(double, double)> paddingOf(String text) async {
+    Future<(double, double)> paddingOf(String plain) async {
+      final text = summaryText(plain);
       await tester.pumpAndSettle();
       final bar = tester.getRect(
         find.ancestor(of: find.text(text), matching: find.byType(Card)),
@@ -994,3 +999,6 @@ void main() {
     });
   });
 }
+
+/// 요약 막대·필터 시트 아래쪽에 실제로 그려지는 글. `a · b`로 쓴 표기를 화면과 같은 방식으로 잇는다.
+String summaryText(String plain) => joinFilterLabels(plain.split(' · '));

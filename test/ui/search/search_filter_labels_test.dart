@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tennis_log/data/db/enums.dart';
 import 'package:tennis_log/domain/search/search_filter.dart';
@@ -99,6 +100,43 @@ void main() {
 
     test('이름을 아직 모르는 장소는 건너뛴다', () {
       expect(summaryOf(const SearchFilter(placeIds: {7, 8})), '남산 코트');
+    });
+  });
+  group('조건 잇기', () {
+    test('조건 사이를 ` · `로 잇고, 보이는 글자는 그대로다', () {
+      final joined = joinFilterLabels(['최근 3개월', '랠리 / 연습']);
+      final visible = joined
+          .replaceAll('\u2060', '')
+          .replaceAll('\u00A0', ' ');
+      expect(visible, '최근 3개월 · 랠리 / 연습');
+    });
+
+    testWidgets('좁은 폭에서도 줄은 조건 사이에서만 바뀐다', (tester) async {
+      const labels = ['하드', '인조잔디', '클레이', '실내', '컨디션 별로', '컨디션 쏘쏘'];
+      final text = joinFilterLabels(labels);
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: const TextStyle(fontSize: 14)),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: 150);
+      addTearDown(painter.dispose);
+
+      final lines = painter.computeLineMetrics();
+      expect(lines.length, greaterThan(1));
+
+      final starts = <int>{0};
+      var offset = 0;
+      for (var i = 1; i < labels.length; i++) {
+        offset = text.indexOf('· ', offset) + 2;
+        starts.add(offset);
+      }
+      for (final line in lines.skip(1)) {
+        final start = painter
+            .getLineBoundary(
+              painter.getPositionForOffset(Offset(0, line.baseline)),
+            )
+            .start;
+        expect(starts, contains(start));
+      }
     });
   });
 }

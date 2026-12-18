@@ -30,10 +30,12 @@ class SearchFilterBar extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 8),
               child: _SummaryBar(
-                text: activeFilterLabels(
-                  filter,
-                  placeNames: ref.watch(searchPlaceNamesProvider),
-                ).join(' · '),
+                text: joinFilterLabels(
+                  activeFilterLabels(
+                    filter,
+                    placeNames: ref.watch(searchPlaceNamesProvider),
+                  ),
+                ),
                 onTap: () => showFilterSheet(context),
                 onReset: ref
                     .read(searchProvider.notifier)

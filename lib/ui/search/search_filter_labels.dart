@@ -78,3 +78,17 @@ List<String> activeFilterLabels(
         '큐 ${cueAppliedFilterLabel(value)}',
   ];
 }
+
+/// 걸린 조건 표기를 ` · `로 잇되, 줄은 조건 사이에서만 바뀌게 한다.
+///
+/// 한글은 글자 사이 어디서든 줄이 바뀌므로, 조건 안의 글자 사이에 U+2060을 넣고
+/// 공백은 U+00A0으로 바꾼다.
+String joinFilterLabels(List<String> labels) {
+  return labels.map(_keepTogether).join('\u00A0· ');
+}
+
+String _keepTogether(String label) {
+  return label.runes
+      .map((rune) => rune == 0x20 ? '\u00A0' : String.fromCharCode(rune))
+      .join('\u2060');
+}
