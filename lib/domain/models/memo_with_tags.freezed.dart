@@ -291,7 +291,7 @@ as List<MemoTagView>,
 /// @nodoc
 mixin _$MemoTagView {
 
- int get tagId; String get name; TagCategory get category; MemoTagSource get source;/// confirmed는 실선 채움, suggested는 점선 테두리로 그린다.
+ int get tagId; String get name; MemoTagSource get source;/// confirmed는 실선 채움, suggested는 점선 테두리로 그린다.
  MemoTagStatus get status;
 /// Create a copy of MemoTagView
 /// with the given fields replaced by the non-null parameter values.
@@ -304,20 +304,20 @@ $MemoTagViewCopyWith<MemoTagView> get copyWith => _$MemoTagViewCopyWithImpl<Memo
 @override
 bool operator ==(Object other) {
   final _this = this as MemoTagView;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MemoTagView&&(identical(other.tagId, _this.tagId) || other.tagId == _this.tagId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.category, _this.category) || other.category == _this.category)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.status, _this.status) || other.status == _this.status));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MemoTagView&&(identical(other.tagId, _this.tagId) || other.tagId == _this.tagId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.status, _this.status) || other.status == _this.status));
 }
 
 
 @override
 int get hashCode {
   final _this = this as MemoTagView;
-  return Object.hash(runtimeType,_this.tagId,_this.name,_this.category,_this.source,_this.status);
+  return Object.hash(runtimeType,_this.tagId,_this.name,_this.source,_this.status);
 }
 
 @override
 String toString() {
   final _this = this as MemoTagView;
-  return 'MemoTagView(tagId: ${_this.tagId}, name: ${_this.name}, category: ${_this.category}, source: ${_this.source}, status: ${_this.status})';
+  return 'MemoTagView(tagId: ${_this.tagId}, name: ${_this.name}, source: ${_this.source}, status: ${_this.status})';
 }
 
 
@@ -328,7 +328,7 @@ abstract mixin class $MemoTagViewCopyWith<$Res>  {
   factory $MemoTagViewCopyWith(MemoTagView value, $Res Function(MemoTagView) _then) = _$MemoTagViewCopyWithImpl;
 @useResult
 $Res call({
- int tagId, String name, TagCategory category, MemoTagSource source, MemoTagStatus status
+ int tagId, String name, MemoTagSource source, MemoTagStatus status
 });
 
 
@@ -345,12 +345,11 @@ class _$MemoTagViewCopyWithImpl<$Res>
 
 /// Create a copy of MemoTagView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? tagId = null,Object? name = null,Object? category = null,Object? source = null,Object? status = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? tagId = null,Object? name = null,Object? source = null,Object? status = null,}) {
   return _then(MemoTagView(
 tagId: null == tagId ? _self.tagId : tagId // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,category: null == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
-as TagCategory,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as String,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as MemoTagSource,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as MemoTagStatus,
   ));
@@ -437,10 +436,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int tagId,  String name,  TagCategory category,  MemoTagSource source,  MemoTagStatus status)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int tagId,  String name,  MemoTagSource source,  MemoTagStatus status)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _MemoTagView() when $default != null:
-return $default(_that.tagId,_that.name,_that.category,_that.source,_that.status);case _:
+return $default(_that.tagId,_that.name,_that.source,_that.status);case _:
   return orElse();
 
 }
@@ -458,10 +457,10 @@ return $default(_that.tagId,_that.name,_that.category,_that.source,_that.status)
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int tagId,  String name,  TagCategory category,  MemoTagSource source,  MemoTagStatus status)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int tagId,  String name,  MemoTagSource source,  MemoTagStatus status)  $default,) {final _that = this;
 switch (_that) {
 case _MemoTagView():
-return $default(_that.tagId,_that.name,_that.category,_that.source,_that.status);case _:
+return $default(_that.tagId,_that.name,_that.source,_that.status);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -478,10 +477,10 @@ return $default(_that.tagId,_that.name,_that.category,_that.source,_that.status)
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int tagId,  String name,  TagCategory category,  MemoTagSource source,  MemoTagStatus status)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int tagId,  String name,  MemoTagSource source,  MemoTagStatus status)?  $default,) {final _that = this;
 switch (_that) {
 case _MemoTagView() when $default != null:
-return $default(_that.tagId,_that.name,_that.category,_that.source,_that.status);case _:
+return $default(_that.tagId,_that.name,_that.source,_that.status);case _:
   return null;
 
 }
@@ -493,12 +492,11 @@ return $default(_that.tagId,_that.name,_that.category,_that.source,_that.status)
 
 
 class _MemoTagView extends MemoTagView {
-  const _MemoTagView({required this.tagId, required this.name, required this.category, required this.source, required this.status}): super._();
+  const _MemoTagView({required this.tagId, required this.name, required this.source, required this.status}): super._();
   
 
 @override final  int tagId;
 @override final  String name;
-@override final  TagCategory category;
 @override final  MemoTagSource source;
 /// confirmed는 실선 채움, suggested는 점선 테두리로 그린다.
 @override final  MemoTagStatus status;
@@ -513,18 +511,18 @@ _$MemoTagViewCopyWith<_MemoTagView> get copyWith => __$MemoTagViewCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MemoTagView&&(identical(other.tagId, tagId) || other.tagId == tagId)&&(identical(other.name, name) || other.name == name)&&(identical(other.category, category) || other.category == category)&&(identical(other.source, source) || other.source == source)&&(identical(other.status, status) || other.status == status));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MemoTagView&&(identical(other.tagId, tagId) || other.tagId == tagId)&&(identical(other.name, name) || other.name == name)&&(identical(other.source, source) || other.source == source)&&(identical(other.status, status) || other.status == status));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,tagId,name,category,source,status);
+    return Object.hash(runtimeType,tagId,name,source,status);
 }
 
 @override
 String toString() {
-    return 'MemoTagView(tagId: $tagId, name: $name, category: $category, source: $source, status: $status)';
+    return 'MemoTagView(tagId: $tagId, name: $name, source: $source, status: $status)';
 }
 
 
@@ -535,7 +533,7 @@ abstract mixin class _$MemoTagViewCopyWith<$Res> implements $MemoTagViewCopyWith
   factory _$MemoTagViewCopyWith(_MemoTagView value, $Res Function(_MemoTagView) _then) = __$MemoTagViewCopyWithImpl;
 @override @useResult
 $Res call({
- int tagId, String name, TagCategory category, MemoTagSource source, MemoTagStatus status
+ int tagId, String name, MemoTagSource source, MemoTagStatus status
 });
 
 
@@ -552,12 +550,11 @@ class __$MemoTagViewCopyWithImpl<$Res>
 
 /// Create a copy of MemoTagView
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? tagId = null,Object? name = null,Object? category = null,Object? source = null,Object? status = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? tagId = null,Object? name = null,Object? source = null,Object? status = null,}) {
   return _then(_MemoTagView(
 tagId: null == tagId ? _self.tagId : tagId // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,category: null == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
-as TagCategory,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as String,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as MemoTagSource,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as MemoTagStatus,
   ));

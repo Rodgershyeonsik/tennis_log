@@ -285,7 +285,7 @@ as List<TagDictionaryEntry>,
 /// @nodoc
 mixin _$TagDictionaryEntry {
 
- int get tagId; String get name; TagCategory get category;/// 부모 태그 id. 자식이 매칭되면 부모는 붙이지 않는다(조회 시 포함).
+ int get tagId; String get name;/// 부모 태그 id. 자식이 매칭되면 부모는 붙이지 않는다(조회 시 포함).
  int? get parentTagId;/// 이 태그를 알아보는 표현들.
  List<TagAlias> get aliases;/// 표현이 이 단어 안에 포함돼 있으면 태그를 붙이지 않는다.
  List<String> get exclusions;
@@ -300,20 +300,20 @@ $TagDictionaryEntryCopyWith<TagDictionaryEntry> get copyWith => _$TagDictionaryE
 @override
 bool operator ==(Object other) {
   final _this = this as TagDictionaryEntry;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TagDictionaryEntry&&(identical(other.tagId, _this.tagId) || other.tagId == _this.tagId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.category, _this.category) || other.category == _this.category)&&(identical(other.parentTagId, _this.parentTagId) || other.parentTagId == _this.parentTagId)&&const DeepCollectionEquality().equals(other.aliases, _this.aliases)&&const DeepCollectionEquality().equals(other.exclusions, _this.exclusions));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TagDictionaryEntry&&(identical(other.tagId, _this.tagId) || other.tagId == _this.tagId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.parentTagId, _this.parentTagId) || other.parentTagId == _this.parentTagId)&&const DeepCollectionEquality().equals(other.aliases, _this.aliases)&&const DeepCollectionEquality().equals(other.exclusions, _this.exclusions));
 }
 
 
 @override
 int get hashCode {
   final _this = this as TagDictionaryEntry;
-  return Object.hash(runtimeType,_this.tagId,_this.name,_this.category,_this.parentTagId,const DeepCollectionEquality().hash(_this.aliases),const DeepCollectionEquality().hash(_this.exclusions));
+  return Object.hash(runtimeType,_this.tagId,_this.name,_this.parentTagId,const DeepCollectionEquality().hash(_this.aliases),const DeepCollectionEquality().hash(_this.exclusions));
 }
 
 @override
 String toString() {
   final _this = this as TagDictionaryEntry;
-  return 'TagDictionaryEntry(tagId: ${_this.tagId}, name: ${_this.name}, category: ${_this.category}, parentTagId: ${_this.parentTagId}, aliases: ${_this.aliases}, exclusions: ${_this.exclusions})';
+  return 'TagDictionaryEntry(tagId: ${_this.tagId}, name: ${_this.name}, parentTagId: ${_this.parentTagId}, aliases: ${_this.aliases}, exclusions: ${_this.exclusions})';
 }
 
 
@@ -324,7 +324,7 @@ abstract mixin class $TagDictionaryEntryCopyWith<$Res>  {
   factory $TagDictionaryEntryCopyWith(TagDictionaryEntry value, $Res Function(TagDictionaryEntry) _then) = _$TagDictionaryEntryCopyWithImpl;
 @useResult
 $Res call({
- int tagId, String name, TagCategory category, int? parentTagId, List<TagAlias> aliases, List<String> exclusions
+ int tagId, String name, int? parentTagId, List<TagAlias> aliases, List<String> exclusions
 });
 
 
@@ -341,12 +341,11 @@ class _$TagDictionaryEntryCopyWithImpl<$Res>
 
 /// Create a copy of TagDictionaryEntry
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? tagId = null,Object? name = null,Object? category = null,Object? parentTagId = freezed,Object? aliases = null,Object? exclusions = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? tagId = null,Object? name = null,Object? parentTagId = freezed,Object? aliases = null,Object? exclusions = null,}) {
   return _then(TagDictionaryEntry(
 tagId: null == tagId ? _self.tagId : tagId // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,category: null == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
-as TagCategory,parentTagId: freezed == parentTagId ? _self.parentTagId : parentTagId // ignore: cast_nullable_to_non_nullable
+as String,parentTagId: freezed == parentTagId ? _self.parentTagId : parentTagId // ignore: cast_nullable_to_non_nullable
 as int?,aliases: null == aliases ? _self.aliases : aliases // ignore: cast_nullable_to_non_nullable
 as List<TagAlias>,exclusions: null == exclusions ? _self.exclusions : exclusions // ignore: cast_nullable_to_non_nullable
 as List<String>,
@@ -434,10 +433,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int tagId,  String name,  TagCategory category,  int? parentTagId,  List<TagAlias> aliases,  List<String> exclusions)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int tagId,  String name,  int? parentTagId,  List<TagAlias> aliases,  List<String> exclusions)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TagDictionaryEntry() when $default != null:
-return $default(_that.tagId,_that.name,_that.category,_that.parentTagId,_that.aliases,_that.exclusions);case _:
+return $default(_that.tagId,_that.name,_that.parentTagId,_that.aliases,_that.exclusions);case _:
   return orElse();
 
 }
@@ -455,10 +454,10 @@ return $default(_that.tagId,_that.name,_that.category,_that.parentTagId,_that.al
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int tagId,  String name,  TagCategory category,  int? parentTagId,  List<TagAlias> aliases,  List<String> exclusions)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int tagId,  String name,  int? parentTagId,  List<TagAlias> aliases,  List<String> exclusions)  $default,) {final _that = this;
 switch (_that) {
 case _TagDictionaryEntry():
-return $default(_that.tagId,_that.name,_that.category,_that.parentTagId,_that.aliases,_that.exclusions);case _:
+return $default(_that.tagId,_that.name,_that.parentTagId,_that.aliases,_that.exclusions);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -475,10 +474,10 @@ return $default(_that.tagId,_that.name,_that.category,_that.parentTagId,_that.al
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int tagId,  String name,  TagCategory category,  int? parentTagId,  List<TagAlias> aliases,  List<String> exclusions)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int tagId,  String name,  int? parentTagId,  List<TagAlias> aliases,  List<String> exclusions)?  $default,) {final _that = this;
 switch (_that) {
 case _TagDictionaryEntry() when $default != null:
-return $default(_that.tagId,_that.name,_that.category,_that.parentTagId,_that.aliases,_that.exclusions);case _:
+return $default(_that.tagId,_that.name,_that.parentTagId,_that.aliases,_that.exclusions);case _:
   return null;
 
 }
@@ -490,12 +489,11 @@ return $default(_that.tagId,_that.name,_that.category,_that.parentTagId,_that.al
 
 
 class _TagDictionaryEntry implements TagDictionaryEntry {
-  const _TagDictionaryEntry({required this.tagId, required this.name, required this.category, this.parentTagId, required  List<TagAlias> aliases, required  List<String> exclusions}): _aliases = aliases,_exclusions = exclusions;
+  const _TagDictionaryEntry({required this.tagId, required this.name, this.parentTagId, required  List<TagAlias> aliases, required  List<String> exclusions}): _aliases = aliases,_exclusions = exclusions;
   
 
 @override final  int tagId;
 @override final  String name;
-@override final  TagCategory category;
 /// 부모 태그 id. 자식이 매칭되면 부모는 붙이지 않는다(조회 시 포함).
 @override final  int? parentTagId;
 /// 이 태그를 알아보는 표현들.
@@ -527,18 +525,18 @@ _$TagDictionaryEntryCopyWith<_TagDictionaryEntry> get copyWith => __$TagDictiona
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TagDictionaryEntry&&(identical(other.tagId, tagId) || other.tagId == tagId)&&(identical(other.name, name) || other.name == name)&&(identical(other.category, category) || other.category == category)&&(identical(other.parentTagId, parentTagId) || other.parentTagId == parentTagId)&&const DeepCollectionEquality().equals(other.aliases, _aliases)&&const DeepCollectionEquality().equals(other.exclusions, _exclusions));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TagDictionaryEntry&&(identical(other.tagId, tagId) || other.tagId == tagId)&&(identical(other.name, name) || other.name == name)&&(identical(other.parentTagId, parentTagId) || other.parentTagId == parentTagId)&&const DeepCollectionEquality().equals(other.aliases, _aliases)&&const DeepCollectionEquality().equals(other.exclusions, _exclusions));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,tagId,name,category,parentTagId,const DeepCollectionEquality().hash(_aliases),const DeepCollectionEquality().hash(_exclusions));
+    return Object.hash(runtimeType,tagId,name,parentTagId,const DeepCollectionEquality().hash(_aliases),const DeepCollectionEquality().hash(_exclusions));
 }
 
 @override
 String toString() {
-    return 'TagDictionaryEntry(tagId: $tagId, name: $name, category: $category, parentTagId: $parentTagId, aliases: $aliases, exclusions: $exclusions)';
+    return 'TagDictionaryEntry(tagId: $tagId, name: $name, parentTagId: $parentTagId, aliases: $aliases, exclusions: $exclusions)';
 }
 
 
@@ -549,7 +547,7 @@ abstract mixin class _$TagDictionaryEntryCopyWith<$Res> implements $TagDictionar
   factory _$TagDictionaryEntryCopyWith(_TagDictionaryEntry value, $Res Function(_TagDictionaryEntry) _then) = __$TagDictionaryEntryCopyWithImpl;
 @override @useResult
 $Res call({
- int tagId, String name, TagCategory category, int? parentTagId, List<TagAlias> aliases, List<String> exclusions
+ int tagId, String name, int? parentTagId, List<TagAlias> aliases, List<String> exclusions
 });
 
 
@@ -566,12 +564,11 @@ class __$TagDictionaryEntryCopyWithImpl<$Res>
 
 /// Create a copy of TagDictionaryEntry
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? tagId = null,Object? name = null,Object? category = null,Object? parentTagId = freezed,Object? aliases = null,Object? exclusions = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? tagId = null,Object? name = null,Object? parentTagId = freezed,Object? aliases = null,Object? exclusions = null,}) {
   return _then(_TagDictionaryEntry(
 tagId: null == tagId ? _self.tagId : tagId // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,category: null == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
-as TagCategory,parentTagId: freezed == parentTagId ? _self.parentTagId : parentTagId // ignore: cast_nullable_to_non_nullable
+as String,parentTagId: freezed == parentTagId ? _self.parentTagId : parentTagId // ignore: cast_nullable_to_non_nullable
 as int?,aliases: null == aliases ? _self._aliases : aliases // ignore: cast_nullable_to_non_nullable
 as List<TagAlias>,exclusions: null == exclusions ? _self._exclusions : exclusions // ignore: cast_nullable_to_non_nullable
 as List<String>,

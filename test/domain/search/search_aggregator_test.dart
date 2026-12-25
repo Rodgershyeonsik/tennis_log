@@ -4,6 +4,8 @@ import 'package:tennis_log/domain/search/search_aggregator.dart';
 import 'package:tennis_log/domain/search/search_models.dart';
 import 'package:tennis_log/domain/search/tag_hierarchy.dart';
 
+import '../../support/test_categories.dart';
+
 void main() {
   const serve = 1;
   const doubleFault = 2;
@@ -11,13 +13,17 @@ void main() {
   const backVolley = 4;
 
   final hierarchy = TagHierarchy(const [
-    SearchTag(id: serve, name: '서브', category: TagCategory.technique),
-    SearchTag(id: doubleFault, name: '더블폴트', category: TagCategory.technique),
-    SearchTag(id: volley, name: '발리', category: TagCategory.technique),
+    SearchTag(id: serve, name: '서브', category: TestCategories.technique),
+    SearchTag(
+      id: doubleFault,
+      name: '더블폴트',
+      category: TestCategories.technique,
+    ),
+    SearchTag(id: volley, name: '발리', category: TestCategories.technique),
     SearchTag(
       id: backVolley,
       name: '백발리',
-      category: TagCategory.technique,
+      category: TestCategories.technique,
       parentTagId: volley,
     ),
   ]);

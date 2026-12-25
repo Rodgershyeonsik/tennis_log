@@ -9,8 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/db/app_database.dart';
 import '../../../data/repositories/memo_repository.dart';
+import '../../../data/repositories/tag_category_repository.dart';
 import '../../../data/repositories/tag_repository.dart';
 import '../../../domain/models/memo_with_tags.dart';
+import '../../../domain/models/tag_category.dart';
 
 /// 메모 + 붙은 태그. 카드 한 장이 한 원소다.
 ///
@@ -27,4 +29,9 @@ final tagSearchProvider = FutureProvider.family<List<Tag>, String>((
   query,
 ) {
   return ref.watch(tagRepositoryProvider).search(query);
+});
+
+/// 태그 분류 전체, 분류 순서.
+final tagCategoriesProvider = StreamProvider<List<TagCategory>>((ref) {
+  return ref.watch(tagCategoryRepositoryProvider).watchAll();
 });

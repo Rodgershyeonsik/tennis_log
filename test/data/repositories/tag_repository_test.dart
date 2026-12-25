@@ -5,6 +5,8 @@ import 'package:tennis_log/data/db/app_database.dart';
 import 'package:tennis_log/data/db/enums.dart';
 import 'package:tennis_log/data/repositories/tag_repository.dart';
 
+import '../../support/tag_category_ids.dart';
+
 void main() {
   late AppDatabase db;
   late TagRepository repo;
@@ -101,18 +103,18 @@ void main() {
     test('새 이름이면 만든다', () async {
       final tag = await repo.findOrCreate(
         name: '드롭샷',
-        category: TagCategory.technique,
+        categoryId: await categoryIdOf(db, '기술'),
       );
 
       expect(tag.name, '드롭샷');
-      expect(tag.category, TagCategory.technique);
+      expect(tag.categoryId, await categoryIdOf(db, '기술'));
       expect(await repo.findByName('드롭샷'), isNotNull);
     });
 
     test('앞뒤 공백을 제거한다', () async {
       final tag = await repo.findOrCreate(
         name: '  드롭샷  ',
-        category: TagCategory.technique,
+        categoryId: await categoryIdOf(db, '기술'),
       );
 
       expect(tag.name, '드롭샷');
@@ -123,10 +125,10 @@ void main() {
 
       final tag = await repo.findOrCreate(
         name: '포칭',
-        category: TagCategory.form, // 다른 카테고리로 넣어도
+        categoryId: await categoryIdOf(db, '폼'), // 다른 카테고리로 넣어도
       );
 
-      expect(tag.category, TagCategory.situation); // 기존 값이 유지된다
+      expect(tag.categoryId, await categoryIdOf(db, '상황')); // 기존 값이 유지된다
       expect((await db.select(db.tags).get()).length, before);
     });
   });

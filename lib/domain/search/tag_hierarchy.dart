@@ -1,3 +1,4 @@
+import '../models/tag_category.dart';
 import 'search_models.dart';
 
 /// 태그의 부모·자식 관계.
@@ -21,6 +22,11 @@ class TagHierarchy {
   }
 
   Iterable<SearchTag> get tags => _tagsById.values;
+
+  /// 태그가 있는 분류. 분류 순서다.
+  late final List<TagCategory> categories = {
+    for (final tag in tags) tag.category,
+  }.toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
   SearchTag? tagOf(int tagId) => _tagsById[tagId];
 

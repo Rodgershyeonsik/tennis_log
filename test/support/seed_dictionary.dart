@@ -23,7 +23,6 @@ class SeedDictionary {
         TagDictionaryEntry(
           tagId: idByName[seed.name]!,
           name: seed.name,
-          category: seed.category,
           parentTagId: seed.parentName == null
               ? null
               : idByName[seed.parentName]!,

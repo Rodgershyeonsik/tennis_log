@@ -21,7 +21,6 @@ abstract class TagDictionaryEntry with _$TagDictionaryEntry {
   const factory TagDictionaryEntry({
     required int tagId,
     required String name,
-    required TagCategory category,
 
     /// 부모 태그 id. 자식이 매칭되면 부모는 붙이지 않는다(조회 시 포함).
     int? parentTagId,

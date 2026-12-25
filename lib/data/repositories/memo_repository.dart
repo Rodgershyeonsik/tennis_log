@@ -158,7 +158,6 @@ class MemoRepository {
           MemoTagView(
             tagId: tag.id,
             name: tag.name,
-            category: tag.category,
             source: link.source,
             status: link.status,
           ),

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../data/db/enums.dart';
 import '../../../../data/repositories/memo_repository.dart';
 import '../../../../data/repositories/tag_repository.dart';
-import '../../../core/labels.dart';
+import '../../../../domain/models/tag_category.dart';
 import '../../../core/widgets/app_choice_chips.dart';
 import '../review_providers.dart';
 
@@ -39,7 +38,9 @@ class _TagAddSheetState extends ConsumerState<_TagAddSheet> {
 
   /// 새 태그 만들기로 넘어갔을 때의 이름. null이면 검색 단계다.
   String? _creatingName;
-  TagCategory _category = TagCategory.technique;
+
+  /// 고른 분류. null이면 아직 고르지 않아 첫 분류를 쓴다.
+  int? _categoryId;
   bool _saving = false;
 
   @override
@@ -58,11 +59,11 @@ class _TagAddSheetState extends ConsumerState<_TagAddSheet> {
   ///
   /// 같은 이름의 태그가 이미 있으면 [TagRepository.findOrCreate]가 그 태그를
   /// 돌려주므로, 목록에서 고른 것과 같은 결과가 된다.
-  Future<void> _create() async {
+  Future<void> _create(int categoryId) async {
     setState(() => _saving = true);
     final tag = await ref
         .read(tagRepositoryProvider)
-        .findOrCreate(name: _creatingName!, category: _category);
+        .findOrCreate(name: _creatingName!, categoryId: categoryId);
     if (!mounted) return;
     await ref.read(memoRepositoryProvider).addManualTag(widget.memoId, tag.id);
     if (mounted) Navigator.of(context).pop();
@@ -70,20 +71,25 @@ class _TagAddSheetState extends ConsumerState<_TagAddSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final categories = ref.watch(tagCategoriesProvider).value ?? const [];
+
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
-        child: _creatingName == null ? _buildSearch() : _buildCreate(),
+        child: _creatingName == null
+            ? _buildSearch(categories)
+            : _buildCreate(categories),
       ),
     );
   }
 
-  Widget _buildSearch() {
+  Widget _buildSearch(List<TagCategory> categories) {
     final theme = Theme.of(context);
     final tags = ref.watch(tagSearchProvider(_query)).value ?? const [];
     final query = _query.trim();
+    final categoryNames = {for (final c in categories) c.id: c.name};
     // 이미 같은 이름의 태그가 있으면 "새 태그 만들기"를 보여줄 이유가 없다.
     final showCreate =
         query.isNotEmpty && !tags.any((tag) => tag.name == query);
@@ -120,7 +126,7 @@ class _TagAddSheetState extends ConsumerState<_TagAddSheet> {
               for (final tag in tags)
                 ListTile(
                   title: Text(tag.name),
-                  subtitle: Text(tag.category.label),
+                  subtitle: Text(categoryNames[tag.categoryId] ?? ''),
                   onTap: () => _add(tag.id),
                 ),
               if (showCreate) ...[
@@ -139,8 +145,9 @@ class _TagAddSheetState extends ConsumerState<_TagAddSheet> {
     );
   }
 
-  Widget _buildCreate() {
+  Widget _buildCreate(List<TagCategory> categories) {
     final theme = Theme.of(context);
+    final categoryId = _categoryId ?? categories.firstOrNull?.id;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -157,19 +164,21 @@ class _TagAddSheetState extends ConsumerState<_TagAddSheet> {
             ),
           ),
           const SizedBox(height: 10),
-          AppChoiceChips<TagCategory>(
+          AppChoiceChips<int>(
             chips: [
-              for (final category in TagCategory.values)
-                AppChip(category, category.label),
+              for (final category in categories)
+                AppChip(category.id, category.name),
             ],
-            value: _category,
+            value: categoryId,
             // 분류는 비울 수 없다. 같은 칩을 다시 눌러도 그대로 둔다.
             onChanged: (value) =>
-                setState(() => _category = value ?? _category),
+                setState(() => _categoryId = value ?? _categoryId),
           ),
           const SizedBox(height: 20),
           FilledButton(
-            onPressed: _saving ? null : _create,
+            onPressed: _saving || categoryId == null
+                ? null
+                : () => _create(categoryId),
             child: const Text('만들어 붙이기'),
           ),
           const SizedBox(height: 4),

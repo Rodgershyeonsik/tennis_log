@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../data/db/enums.dart';
+import '../../../domain/models/tag_category.dart';
 import '../../../domain/search/search_aggregator.dart';
-import '../../core/labels.dart';
 import 'tag_summary_chip.dart';
 
 /// 태그 통계 탭의 태그 칩 영역. 같이 달린 태그와 전체 메모에 달린 태그가 함께 쓴다.
@@ -84,7 +83,7 @@ class TagChipSection extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.only(top: 14),
                       child: Text(
-                        category.label,
+                        category.name,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: muted,
                         ),

@@ -1,14 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tennis_log/data/db/enums.dart';
 import 'package:tennis_log/domain/search/search_models.dart';
 import 'package:tennis_log/domain/search/tag_hierarchy.dart';
+
+import '../../support/test_categories.dart';
 
 void main() {
   SearchTag tag(int id, {int? parent}) {
     return SearchTag(
       id: id,
       name: '태그$id',
-      category: TagCategory.technique,
+      category: TestCategories.technique,
       parentTagId: parent,
     );
   }
@@ -35,21 +36,21 @@ void main() {
 
   test('자식 없는 태그를 한 줄에 모으고, 부모 줄 아래에 자식 줄이 온다', () {
     const tags = [
-      SearchTag(id: 1, name: '서브', category: TagCategory.technique),
+      SearchTag(id: 1, name: '서브', category: TestCategories.technique),
       SearchTag(
         id: 2,
         name: '포발리',
-        category: TagCategory.technique,
+        category: TestCategories.technique,
         parentTagId: 4,
       ),
       SearchTag(
         id: 3,
         name: '백발리',
-        category: TagCategory.technique,
+        category: TestCategories.technique,
         parentTagId: 4,
       ),
-      SearchTag(id: 4, name: '발리', category: TagCategory.technique),
-      SearchTag(id: 5, name: '리턴', category: TagCategory.technique),
+      SearchTag(id: 4, name: '발리', category: TestCategories.technique),
+      SearchTag(id: 5, name: '리턴', category: TestCategories.technique),
     ];
 
     final rows = TagHierarchy(tags).chipRows(tags);
@@ -66,13 +67,13 @@ void main() {
     const parent = SearchTag(
       id: 1,
       name: '발리',
-      category: TagCategory.technique,
+      category: TestCategories.technique,
       isArchived: true,
     );
     const child = SearchTag(
       id: 2,
       name: '백발리',
-      category: TagCategory.technique,
+      category: TestCategories.technique,
       parentTagId: 1,
     );
 

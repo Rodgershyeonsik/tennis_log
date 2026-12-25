@@ -158,10 +158,17 @@ enum 값은 drift의 텍스트 enum으로 저장한다. 스키마를 바꿀 때�
 - evaluationStatus: suggested / confirmed (nullable. evaluation이 null이면 null)
 - lastTaggedContent: 자동 태그·평가 추천을 마지막으로 돌린 시점의 내용
 
+**tagCategories (태그 분류)** (06에서 enum을 테이블로 옮김)
+
+- id, name (유일), sortOrder (int, 작을수록 먼저), showInStats (bool, 기본값 false), createdAt
+- showInStats = 통계에 보이기. 통계 탭의 차트 태그 드롭다운과 `태그 전체`일 때의 태그 칩 영역에 이 분류의 태그를 보여줄지 정한다.
+- drift 행 클래스 이름은 `@DataClassName`으로 `TagCategoryRow`로 지정했다. 도메인 모델 `TagCategory`(`domain/models/`)와 겹치지 않게 하려는 것이다.
+
 **tags (태그)**
 
-- id, name (유일), category: technique / form / footwork / situation / body / conditionFactor
-- parentTagId (nullable. 예: 백발리의 부모는 발리. 부모 태그로 조회하면 자식도 포함)
+- id, name (유일)
+- categoryId: tagCategories의 id를 가리키는 외래키. 필수 값이다. 분류 하나에 태그가 여러 개, 태그 하나는 분류 하나다. 연결은 tags 쪽에만 두고, 분류의 태그 수는 tags에서 센다.
+- parentTagId (nullable. 예: 백발리의 부모는 발리. 부모 태그로 조회하면 자식도 포함). 부모 태그는 항상 categoryId가 같다. 위계는 2단계까지다.
 - isArchived, createdAt
 - 메모와 태그는 **이름이 아니라 id로 연결**한다.
 
@@ -189,14 +196,14 @@ enum 값은 drift의 텍스트 enum으로 저장한다. 스키마를 바꿀 때�
 - **외래키 제약은 `beforeOpen`에서 `PRAGMA foreign_keys = ON`으로 켠다.** SQLite는 기본이 꺼짐이고 커넥션마다 켜야 한다. 안 켜면 아래 cascade가 전부 동작하지 않는다.
 - **삭제 규칙**: 부모가 사라지면 자식이 의미를 잃는 "소유" 관계면 cascade, 부모와 자식이 독립적으로 존재하는 "참조" 관계면 걸지 않는다(=부모 삭제가 거부된다).
   - cascade: `games.sessionId`, `memos.sessionId`, `memoTags.memoId`, `memoTags.tagId`, `tagAliases.tagId`, `tagExclusions.tagId`
-  - cascade 없음: `sessions.placeId`, `sessions.cueId`, `tags.parentTagId`. 장소·큐·태그 삭제는 아직 만들지 않았다. 장소 삭제를 만들 때는 `SET NULL`로 바꾼다 — 스냅샷이 있으니 placeId만 비워도 과거 일지 표시는 그대로다.
+  - cascade 없음: `sessions.placeId`, `sessions.cueId`, `tags.parentTagId`, `tags.categoryId`(태그가 남은 분류는 DB에서도 지워지지 않는다). 장소·큐·태그 삭제는 아직 만들지 않았다. 장소 삭제를 만들 때는 `SET NULL`로 바꾼다 — 스냅샷이 있으니 placeId만 비워도 과거 일지 표시는 그대로다.
 - **일지 삭제는 실행 취소를 받쳐야 하므로 지우기 전에 딸린 행을 전부 읽어 둔다** (`SessionRepository.remove` → `RemovedSession`). cascade로 사라진 games·memos·memoTags를 되돌리려면 그 행들이 필요하다. 복구는 세션을 먼저 넣고, 그다음 배치로 games → memos → memoTags 순으로 넣는다(외래키 순서).
 - **CHECK 제약**: `sessions.startMinutes`/`endMinutes`는 360~1440, `conditionScore`는 1~3. 종료가 시작보다 이른 값은 **DB가 막지 않는다** — 자동 저장은 필수값 검사 없이 저장해야 하므로 검증은 화면에서 한다.
 
 ### 태그 사전 시드
 
-- 기본 태그 사전(태그 58개 + 인식 표현 176개 + 제외 단어 7개)은 `lib/data/db/seed/tag_seed_data.dart`에 **순수 Dart 상수**로 두고, `tag_seeder.dart`가 `beforeOpen`에서 넣는다.
-- `onCreate`가 아니라 `beforeOpen`인 이유: Android와 웹이 각각 별개 DB라 양쪽 첫 실행을 모두 덮어야 하고, 이미 테이블이 만들어진 개발 환경에도 시드가 들어가야 한다. `tags`가 비어 있을 때만 실제로 동작한다.
+- 기본 태그 사전(분류 6개 + 태그 58개 + 인식 표현 176개 + 제외 단어 7개)은 `lib/data/db/seed/tag_seed_data.dart`에 **순수 Dart 상수**로 두고, `tag_seeder.dart`가 `beforeOpen`에서 넣는다.
+- `onCreate`가 아니라 `beforeOpen`인 이유: Android와 웹이 각각 별개 DB라 양쪽 첫 실행을 모두 덮어야 하고, 이미 테이블이 만들어진 개발 환경에도 시드가 들어가야 한다. `tagCategories`와 `tags`가 **모두** 비어 있을 때만 실제로 동작한다. 태그만 확인하면 태그를 모두 지운 사람에게 기본 태그가 되살아난다.
 - **시드는 최초 1회만 돈다.** 이미 설치된 앱에 태그를 추가하려면 마이그레이션이 따로 필요하다.
 - 명세(`docs/specs/01_journal_entry.md` 7번)를 고치면 `tag_seed_data.dart`도 함께 고친다. `test/data/db/tag_seeder_test.dart`가 카테고리별 개수와 confidence 표기를 검증한다.
 - `AppDatabase`를 열면 항상 시드가 들어가므로, **테스트에서 tags는 비어 있지 않다.** 태그를 만드는 테스트는 시드와 겹치지 않는 이름을 쓴다.
@@ -211,7 +218,7 @@ enum 값은 drift의 텍스트 enum으로 저장한다. 스키마를 바꿀 때�
   - Android(네이티브 SQLite)는 해당 없다.
 - drift는 브라우저 기능에 따라 OPFS → IndexedDB 순으로 저장 방식을 고르고, 아무것도 못 쓰면 **에러 없이 `inMemory`로 떨어져 새로고침 시 데이터가 사라진다.** 어떤 방식이 선택됐는지 디버그 빌드에서 콘솔에 `[drift] 웹 저장 방식: ...`으로 남긴다.
 - **`flutter run -d chrome`은 매번 임시 Chrome 프로필로 띄우고, 정상 종료될 때만 `.dart_tool/chrome-device/`로 복사한다.** 그래서 터미널에서 `q`로 끄거나 창을 닫으면 DB가 유지되지만, 프로세스를 강제 종료하면 그 실행 동안의 데이터가 유실된다.
-- **개발용 웹 DB를 비우려면 `.dart_tool/chrome-device/`를 삭제한다.** 시드를 고친 뒤 새 태그 사전을 넣어보려면 이 방법을 쓴다(시드는 `tags`가 빈 DB에서만 돌기 때문).
+- **개발용 웹 DB를 비우려면 `.dart_tool/chrome-device/`를 삭제한다.** 시드를 고친 뒤 새 태그 사전을 넣어보려면 이 방법을 쓴다(시드는 분류와 태그가 모두 빈 DB에서만 돌기 때문).
 - **Android DB를 웹에서 보기**: Android에서 뽑은 DB 파일을 `web/dev_seed.sqlite`로 두고 `.dart_tool/chrome-device/`를 지운 뒤 실행한다. 디버그 빌드는 웹 DB가 없을 때만 이 파일로 시작한다(`lib/data/db/dev_seed/`). 예전 스키마여도 마이그레이션이 올려 준다. 개인 데이터라 `.gitignore`에 넣어 두었다.
 - OPFS를 쓰려면 `Cross-Origin-Opener-Policy`/`Cross-Origin-Embedder-Policy` 헤더가 필요한데 `flutter run`에는 헤더 설정 옵션이 없다. 개발 중에는 shared worker + IndexedDB로 동작하며, 이것도 새로고침 후 유지된다.
 

@@ -9,6 +9,7 @@ import '../../domain/search/search_matcher.dart';
 import '../../domain/search/search_models.dart';
 import '../../domain/search/search_period.dart';
 import '../../domain/search/tag_hierarchy.dart';
+import 'tag_category_repository.dart';
 
 part 'search_repository.g.dart';
 
@@ -65,7 +66,7 @@ class SearchRepository {
 
   /// 태그 사전 전체. 보관된 태그도 담는다.
   Stream<List<SearchTag>> watchTags() {
-    return _watch({_db.tags}, _loadTags);
+    return _watch({_db.tags, _db.tagCategories}, _loadTags);
   }
 
   /// 세션 상세 시트의 내용. 세션이 지워졌으면 null이다.
@@ -229,17 +230,22 @@ class SearchRepository {
   }
 
   Future<List<SearchTag>> _loadTags() async {
-    final tags = await _db.select(_db.tags).get();
-    return [
-      for (final tag in tags)
-        SearchTag(
-          id: tag.id,
-          name: tag.name,
-          category: tag.category,
-          parentTagId: tag.parentTagId,
-          isArchived: tag.isArchived,
-        ),
-    ];
+    final rows = await _db.select(_db.tags).join([
+      innerJoin(
+        _db.tagCategories,
+        _db.tagCategories.id.equalsExp(_db.tags.categoryId),
+      ),
+    ]).get();
+    return rows.map((row) {
+      final tag = row.readTable(_db.tags);
+      return SearchTag(
+        id: tag.id,
+        name: tag.name,
+        category: row.readTable(_db.tagCategories).toDomain(),
+        parentTagId: tag.parentTagId,
+        isArchived: tag.isArchived,
+      );
+    }).toList();
   }
 
   SearchSession _toSearchSession(Session session) {

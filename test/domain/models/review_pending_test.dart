@@ -30,7 +30,6 @@ void main() {
           MemoTagView(
             tagId: i,
             name: '태그$i',
-            category: TagCategory.technique,
             source: MemoTagSource.auto,
             status: status,
           ),

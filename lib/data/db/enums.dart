@@ -35,9 +35,6 @@ enum MemoEvaluation { good, bad, question, none }
 /// confirmed인 평가는 자동 추천이 덮어쓰지 않는다.
 enum EvaluationStatus { suggested, confirmed }
 
-/// 태그 분류
-enum TagCategory { technique, form, footwork, situation, body, conditionFactor }
-
 /// 태그 인식 표현의 확실성.
 ///
 /// sure면 자동 태그가 confirmed로, ambiguous면 suggested로 붙는다.

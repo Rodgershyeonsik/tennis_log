@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'dev_seed/dev_seed.dart';
 import 'enums.dart';
 import 'migrations/v2_evaluation_none.dart';
+import 'migrations/v3_tag_categories.dart';
 import 'seed/tag_seeder.dart';
 import 'tables.dart';
 
@@ -21,6 +22,7 @@ part 'app_database.g.dart';
     Sessions,
     Games,
     Memos,
+    TagCategories,
     Tags,
     TagAliases,
     TagExclusions,
@@ -36,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// 스키마를 바꿀 때마다 올리고, [migration]에 마이그레이션을 추가한다.
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   /// DateTime을 유닉스 초(기본값)가 아니라 ISO-8601 텍스트로 저장한다.
   ///
@@ -59,6 +61,11 @@ class AppDatabase extends _$AppDatabase {
         // 평가 값 none 추가(02). 테이블 구조는 그대로이고 데이터만 맞춘다.
         await transaction(() => migrateToV2EvaluationNone(this));
       }
+      if (from < 3) {
+        // 태그 분류를 enum에서 테이블로 옮긴다(06). 외래키를 꺼야 해서
+        // 트랜잭션은 함수 안에서 연다.
+        await migrateToV3TagCategories(this);
+      }
     },
     beforeOpen: (details) async {
       // SQLite는 외래키 제약이 기본으로 꺼져 있고 **커넥션마다** 켜야 한다.
@@ -69,7 +76,7 @@ class AppDatabase extends _$AppDatabase {
       // 기본 태그 사전을 넣는다. onCreate가 아니라 여기인 이유:
       // Android와 웹이 각각 별개 DB라 양쪽 첫 실행을 모두 덮어야 하고,
       // 이미 테이블이 만들어진 개발 환경에도 시드가 들어가야 한다.
-      // tags가 비어 있을 때만 실제로 동작한다.
+      // 분류와 태그가 모두 비어 있을 때만 실제로 동작한다.
       await seedTagDictionary(this);
     },
   );

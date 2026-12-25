@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../data/db/app_database.dart';
 import '../../data/db/enums.dart';
+import '../models/tag_category.dart';
 
 part 'search_models.freezed.dart';
 

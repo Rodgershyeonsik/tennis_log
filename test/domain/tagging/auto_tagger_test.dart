@@ -181,7 +181,6 @@ void main() {
         TagDictionaryEntry(
           tagId: parentId,
           name: '구질',
-          category: TagCategory.technique,
           aliases: const [
             TagAlias(alias: '구질', confidence: AliasConfidence.sure),
           ],
@@ -190,7 +189,6 @@ void main() {
         TagDictionaryEntry(
           tagId: childId,
           name: '탑스핀',
-          category: TagCategory.technique,
           parentTagId: parentId,
           aliases: const [
             TagAlias(alias: '탑스핀', confidence: AliasConfidence.sure),

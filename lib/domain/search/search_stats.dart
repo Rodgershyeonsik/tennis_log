@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../../data/db/enums.dart';
+import '../models/tag_category.dart';
 import 'search_aggregator.dart';
 import 'search_models.dart';
 import 'tag_hierarchy.dart';
@@ -28,11 +29,8 @@ class SearchStats {
     this._evaluations = const {},
   });
 
-  static const _usageCategories = [
-    TagCategory.technique,
-    TagCategory.form,
-    TagCategory.situation,
-  ];
+  /// [usedTags]에 보여줄 분류의 이름. 06의 5단계에서 통계에 보이기 값으로 바꾼다.
+  static const _usageCategoryNames = {'기술', '폼', '상황'};
 
   final List<SearchMemo> _memos;
   final TagHierarchy _hierarchy;
@@ -73,7 +71,7 @@ class SearchStats {
     final items = SearchAggregator.summarize(chartMemos, _hierarchy);
     return _grouped(
       items.where((item) => item.tagId != _chartTagId),
-      TagCategory.values,
+      _hierarchy.categories,
     );
   }
 
@@ -100,7 +98,12 @@ class SearchStats {
         final byCount = b.count.compareTo(a.count);
         return byCount != 0 ? byCount : a.name.compareTo(b.name);
       });
-    return _grouped(items, _usageCategories);
+    return _grouped(
+      items,
+      _hierarchy.categories.where(
+        (category) => _usageCategoryNames.contains(category.name),
+      ),
+    );
   }
 
   /// 칩을 눌렀을 때의 메모. [chartMemos] 중 [tagId]가 직접 붙은 메모를 최신순으로
@@ -176,7 +179,7 @@ class SearchStats {
   /// [categories] 순서로 묶는다. 칩이 없는 카테고리는 뺀다.
   Map<TagCategory, List<TagSummaryItem>> _grouped(
     Iterable<TagSummaryItem> items,
-    List<TagCategory> categories,
+    Iterable<TagCategory> categories,
   ) {
     final byCategory = <TagCategory, List<TagSummaryItem>>{};
     for (final item in items) {

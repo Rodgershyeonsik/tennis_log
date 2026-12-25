@@ -33,7 +33,6 @@ abstract class MemoTagView with _$MemoTagView {
   const factory MemoTagView({
     required int tagId,
     required String name,
-    required TagCategory category,
     required MemoTagSource source,
 
     /// confirmed는 실선 채움, suggested는 점선 테두리로 그린다.

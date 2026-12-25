@@ -16,6 +16,8 @@ import 'package:tennis_log/ui/core/widgets/dashed_border.dart';
 ///
 /// 리포지토리 단위 테스트가 쓰기 규칙을 이미 지키고 있으므로, 여기서는
 /// **화면의 조작이 그 쓰기로 이어지고 화면이 따라 바뀌는지**를 본다.
+import '../../support/tag_category_ids.dart';
+
 void main() {
   late AppDatabase db;
   late int sessionId;
@@ -629,7 +631,7 @@ void main() {
     final created = await (db.select(
       db.tags,
     )..where((t) => t.name.equals('헤드스피드'))).getSingle();
-    expect(created.category, TagCategory.form);
+    expect(created.categoryId, await categoryIdOf(db, '폼'));
     expect((await readLink(memoId, '헤드스피드')).source, MemoTagSource.manual);
     expect(find.text('헤드스피드'), findsOneWidget);
 

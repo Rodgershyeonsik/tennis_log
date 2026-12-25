@@ -1,3 +1,5 @@
+import 'dart:io';
+
 // drift도 isNull을 내보내서 matcher의 isNull과 겹친다.
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -6,6 +8,8 @@ import 'package:tennis_log/data/db/app_database.dart';
 import 'package:tennis_log/data/db/enums.dart';
 import 'package:tennis_log/data/db/seed/tag_seed_data.dart';
 import 'package:tennis_log/data/db/seed/tag_seeder.dart';
+
+import '../../support/tag_category_ids.dart';
 
 /// 시드는 앱 첫 실행 때 한 번만 도는데다 태그 엔진의 정확도가 전부 여기에
 /// 달려 있어서, 명세 7번과 어긋나면 뒤늦게 발견된다. 그래서 명세의 까다로운
@@ -54,20 +58,44 @@ void main() {
     expect(tags, hasLength(58));
   });
 
+  test('분류 6개가 순서대로 있고 기술·폼·상황만 통계에 보인다', () async {
+    final categories = await (db.select(
+      db.tagCategories,
+    )..orderBy([(t) => OrderingTerm.asc(t.sortOrder)])).get();
+
+    expect(
+      [for (final c in categories) (c.name, c.showInStats)],
+      [
+        ('기술', true),
+        ('폼', true),
+        ('풋워크', false),
+        ('상황', true),
+        ('신체', false),
+        ('컨디션', false),
+      ],
+    );
+  });
+
   test('카테고리별 태그 수가 명세와 같다', () async {
+    final categories = await db.select(db.tagCategories).get();
+    final nameById = {for (final c in categories) c.id: c.name};
     final tags = await db.select(db.tags).get();
-    final countByCategory = <TagCategory, int>{};
+    final countByCategory = <String, int>{};
     for (final tag in tags) {
-      countByCategory.update(tag.category, (v) => v + 1, ifAbsent: () => 1);
+      countByCategory.update(
+        nameById[tag.categoryId]!,
+        (v) => v + 1,
+        ifAbsent: () => 1,
+      );
     }
 
     expect(countByCategory, {
-      TagCategory.technique: 15,
-      TagCategory.form: 14,
-      TagCategory.footwork: 3,
-      TagCategory.situation: 10,
-      TagCategory.body: 7,
-      TagCategory.conditionFactor: 9,
+      '기술': 15,
+      '폼': 14,
+      '풋워크': 3,
+      '상황': 10,
+      '신체': 7,
+      '컨디션': 9,
     });
   });
 
@@ -278,7 +306,7 @@ void main() {
         .insert(
           TagsCompanion.insert(
             name: '직접 만든 태그',
-            category: TagCategory.situation,
+            categoryId: await categoryIdOf(db, '상황'),
           ),
         );
     final before = (await db.select(db.tags).get()).length;
@@ -286,5 +314,23 @@ void main() {
     await seedTagDictionary(db);
 
     expect((await db.select(db.tags).get()).length, before);
+  });
+
+  test('태그를 모두 지우고 앱을 다시 켜도 기본 태그가 되살아나지 않는다', () async {
+    final dir = await Directory.systemTemp.createTemp('tennis_log_seed_');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/db.sqlite');
+
+    final first = AppDatabase(NativeDatabase(file));
+    await first
+        .update(first.tags)
+        .write(const TagsCompanion(parentTagId: Value(null)));
+    await first.delete(first.tags).go();
+    await first.close();
+
+    final reopened = AppDatabase(NativeDatabase(file));
+    addTearDown(reopened.close);
+    expect(await reopened.select(reopened.tags).get(), isEmpty);
+    expect(await reopened.select(reopened.tagCategories).get(), hasLength(6));
   });
 }

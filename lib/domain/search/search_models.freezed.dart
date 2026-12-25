@@ -654,7 +654,7 @@ $Res call({
 });
 
 
-
+$TagCategoryCopyWith<$Res> get category;
 
 }
 /// @nodoc
@@ -677,7 +677,16 @@ as int?,isArchived: null == isArchived ? _self.isArchived : isArchived // ignore
 as bool,
   ));
 }
-
+/// Create a copy of SearchTag
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TagCategoryCopyWith<$Res> get category {
+  
+  return $TagCategoryCopyWith<$Res>(_self.category, (value) {
+    return _then(_self.copyWith(category: value));
+  });
+}
 }
 
 
@@ -860,7 +869,7 @@ $Res call({
 });
 
 
-
+@override $TagCategoryCopyWith<$Res> get category;
 
 }
 /// @nodoc
@@ -884,7 +893,16 @@ as bool,
   ));
 }
 
-
+/// Create a copy of SearchTag
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TagCategoryCopyWith<$Res> get category {
+  
+  return $TagCategoryCopyWith<$Res>(_self.category, (value) {
+    return _then(_self.copyWith(category: value));
+  });
+}
 }
 
 /// @nodoc

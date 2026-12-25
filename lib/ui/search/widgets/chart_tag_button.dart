@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../data/db/enums.dart';
+import '../../../domain/models/tag_category.dart';
 import '../../../domain/search/tag_hierarchy.dart';
-import '../../core/labels.dart';
 
 /// 메뉴 항목의 값. 태그 전체(null)도 고를 수 있게 감싼다. `PopupMenuButton`은 값이
 /// null인 항목을 고르면 닫기로 처리한다.
@@ -31,7 +30,9 @@ class _ChartTagButtonState extends State<ChartTagButton> {
   /// 길면 메뉴 안에서 스크롤한다.
   static const _menuMaxHeight = 360.0;
   static const _indent = 18.0;
-  static const _categories = [TagCategory.technique, TagCategory.situation];
+
+  /// 메뉴에 보여줄 분류의 이름. 06의 5단계에서 통계에 보이기 값으로 바꾼다.
+  static const _categoryNames = {'기술', '상황'};
 
   bool _open = false;
 
@@ -40,7 +41,9 @@ class _ChartTagButtonState extends State<ChartTagButton> {
   List<PopupMenuEntry<_ChartTag>> _items(BuildContext context) {
     return [
       _item(context, id: null, label: '태그 전체'),
-      for (final category in _categories) ..._categoryItems(context, category),
+      for (final category in widget.hierarchy.categories)
+        if (_categoryNames.contains(category.name))
+          ..._categoryItems(context, category),
     ];
   }
 
@@ -55,7 +58,7 @@ class _ChartTagButtonState extends State<ChartTagButton> {
 
     return [
       const PopupMenuDivider(),
-      _header(context, category.label),
+      _header(context, category.name),
       for (final row in widget.hierarchy.chipRows(tags))
         for (final tag in row.tags)
           _item(

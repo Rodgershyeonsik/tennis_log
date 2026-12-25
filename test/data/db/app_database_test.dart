@@ -12,6 +12,8 @@ import 'package:tennis_log/data/db/enums.dart';
 /// **주의**: AppDatabase를 열면 beforeOpen에서 기본 태그 사전이 시드된다.
 /// 그래서 tags는 처음부터 비어 있지 않다. 여기서 쓰는 태그 이름은 시드와
 /// 겹치지 않게 "테스트"로 시작하는 이름을 쓰고, 검증도 만든 행에만 한정한다.
+import '../../support/tag_category_ids.dart';
+
 void main() {
   late AppDatabase db;
 
@@ -48,13 +50,13 @@ void main() {
         );
   }
 
-  Future<int> insertTag({String name = '테스트 태그', int? parentTagId}) {
+  Future<int> insertTag({String name = '테스트 태그', int? parentTagId}) async {
     return db
         .into(db.tags)
         .insert(
           TagsCompanion.insert(
             name: name,
-            category: TagCategory.technique,
+            categoryId: await categoryIdOf(db, '기술'),
             parentTagId: Value.absentIfNull(parentTagId),
           ),
         );

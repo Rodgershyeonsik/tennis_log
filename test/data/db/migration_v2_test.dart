@@ -1,5 +1,3 @@
-import 'dart:io';
-
 // drift도 isNull/isNotNull을 내보내서 matcher의 것과 겹친다.
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -8,11 +6,15 @@ import 'package:tennis_log/data/db/app_database.dart';
 import 'package:tennis_log/data/db/enums.dart';
 import 'package:tennis_log/data/db/migrations/v2_evaluation_none.dart';
 
+import '../../support/schema_v2.dart';
+import '../../support/tag_category_ids.dart';
+
 /// 스키마 1 → 2 마이그레이션(명세 02 3번).
 ///
-/// 앞쪽 그룹은 마이그레이션 함수를 v2 DB 위에서 바로 불러 단계별 전후를 본다.
-/// 테이블 구조가 v1과 같으므로 v2 DB에 v1 시점의 데이터를 넣어도 같은 상황이다.
-/// 마지막 그룹은 실제로 `user_version = 1`인 파일을 다시 열어 `onUpgrade`가
+/// 앞쪽 그룹은 마이그레이션 함수를 지금 스키마의 DB 위에서 바로 불러 단계별
+/// 전후를 본다. 이 함수가 건드리는 sessions·memos·memo_tags의 구조가 v1과 같아서
+/// v1 시점의 데이터를 넣어도 같은 상황이다.
+/// 마지막 그룹은 실제로 `user_version = 1`인 옛 DB를 열어 `onUpgrade`가
 /// 도는지 확인한다.
 void main() {
   /// 세션 하나에 메모와 태그 연결을 넣는 헬퍼들. [db]를 받아서 두 그룹이 같이 쓴다.
@@ -294,47 +296,50 @@ void main() {
     });
   });
 
-  group('실제 업그레이드 (user_version 1 → 2)', () {
-    late Directory dir;
-
-    setUp(() async {
-      dir = await Directory.systemTemp.createTemp('tennis_log_migration_');
-    });
-    tearDown(() async => dir.delete(recursive: true));
-
+  group('실제 업그레이드 (user_version 1)', () {
     test('v1 DB를 열면 onUpgrade가 돌고 기존 행은 보존된다', () async {
-      final file = File('${dir.path}/db.sqlite');
+      final db = AppDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute(schemaV2);
+            raw.execute('''
+INSERT INTO sessions (id, date, tag_reviewed, created_at, updated_at) VALUES
+  (1, '2026-10-01T00:00:00.000', 1, '2026-10-01T00:00:00.000', '2026-10-01T00:00:00.000'),
+  (2, '2026-10-01T00:00:00.000', 0, '2026-10-01T00:00:00.000', '2026-10-01T00:00:00.000');
+INSERT INTO memos (id, session_id, content, order_index, last_tagged_content, created_at, updated_at) VALUES
+  (1, 1, '토스 높게', 0, '토스 높게', '2026-10-01T00:00:00.000', '2026-10-01T00:00:00.000'),
+  (2, 2, '토스 높게', 0, '토스 높게', '2026-10-01T00:00:00.000', '2026-10-01T00:00:00.000');
+INSERT INTO tags (id, name, category, created_at) VALUES
+  (1, '토스', 'form', '2026-10-01T00:00:00.000');
+PRAGMA user_version = 1;
+''');
+          },
+        ),
+      );
+      addTearDown(db.close);
 
-      // v1 DB를 흉내 낸다. 테이블 구조가 같으므로 v2로 만든 뒤 버전만 1로 되돌린다.
-      final v1 = AppDatabase(NativeDatabase(file));
-      final reviewed = await insertSession(v1, tagReviewed: true);
-      final reviewedEmpty = await insertMemo(v1, reviewed);
-      final draft = await insertSession(v1, tagReviewed: false);
-      final draftEmpty = await insertMemo(v1, draft);
-      await v1.customStatement('PRAGMA user_version = 1');
-      await v1.close();
-
-      final v2 = AppDatabase(NativeDatabase(file));
-      addTearDown(v2.close);
-
-      final version = await v2
+      final version = await db
           .customSelect('PRAGMA user_version')
           .map((row) => row.read<int>('user_version'))
           .getSingle();
-      expect(version, 2);
+      expect(version, db.schemaVersion);
 
       // 세션·메모 수는 그대로다.
-      expect(await v2.select(v2.sessions).get(), hasLength(2));
-      expect(await v2.select(v2.memos).get(), hasLength(2));
+      expect(await db.select(db.sessions).get(), hasLength(2));
+      expect(await db.select(db.memos).get(), hasLength(2));
 
-      final reviewedAfter = await memoOf(v2, reviewedEmpty);
+      final reviewedAfter = await memoOf(db, 1);
       expect(reviewedAfter.content, '토스 높게');
       expect(reviewedAfter.evaluation, MemoEvaluation.none);
       expect(reviewedAfter.evaluationStatus, EvaluationStatus.confirmed);
 
-      final draftAfter = await memoOf(v2, draftEmpty);
+      final draftAfter = await memoOf(db, 2);
       expect(draftAfter.evaluation, MemoEvaluation.none);
       expect(draftAfter.evaluationStatus, EvaluationStatus.suggested);
+
+      // 이어서 2 → 3도 적용됐다.
+      final tag = await db.select(db.tags).getSingle();
+      expect(tag.categoryId, await categoryIdOf(db, '폼'));
     });
   });
 }

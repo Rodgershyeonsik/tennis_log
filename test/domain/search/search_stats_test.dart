@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tennis_log/data/db/enums.dart';
+import 'package:tennis_log/domain/models/tag_category.dart';
 import 'package:tennis_log/domain/search/search_aggregator.dart';
 import 'package:tennis_log/domain/search/search_filter.dart';
 import 'package:tennis_log/domain/search/search_matcher.dart';
 import 'package:tennis_log/domain/search/search_models.dart';
 import 'package:tennis_log/domain/search/search_stats.dart';
 import 'package:tennis_log/domain/search/tag_hierarchy.dart';
+
+import '../../support/test_categories.dart';
 
 void main() {
   const serve = 1;
@@ -24,30 +27,34 @@ void main() {
   const heat = 14;
 
   final hierarchy = TagHierarchy(const [
-    SearchTag(id: serve, name: '서브', category: TagCategory.technique),
-    SearchTag(id: forehand, name: '포핸드', category: TagCategory.technique),
-    SearchTag(id: backhand, name: '백핸드', category: TagCategory.technique),
-    SearchTag(id: volley, name: '발리', category: TagCategory.technique),
+    SearchTag(id: serve, name: '서브', category: TestCategories.technique),
+    SearchTag(id: forehand, name: '포핸드', category: TestCategories.technique),
+    SearchTag(id: backhand, name: '백핸드', category: TestCategories.technique),
+    SearchTag(id: volley, name: '발리', category: TestCategories.technique),
     SearchTag(
       id: frontVolley,
       name: '포발리',
-      category: TagCategory.technique,
+      category: TestCategories.technique,
       parentTagId: volley,
     ),
     SearchTag(
       id: backVolley,
       name: '백발리',
-      category: TagCategory.technique,
+      category: TestCategories.technique,
       parentTagId: volley,
     ),
-    SearchTag(id: topspin, name: '탑스핀', category: TagCategory.technique),
-    SearchTag(id: unitTurn, name: '유닛턴', category: TagCategory.form),
-    SearchTag(id: split, name: '스플릿', category: TagCategory.footwork),
-    SearchTag(id: shortBall, name: '짧은공', category: TagCategory.situation),
-    SearchTag(id: downTheLine, name: '다운더라인', category: TagCategory.situation),
-    SearchTag(id: judgment, name: '판단', category: TagCategory.situation),
-    SearchTag(id: shoulder, name: '어깨', category: TagCategory.body),
-    SearchTag(id: heat, name: '더위', category: TagCategory.conditionFactor),
+    SearchTag(id: topspin, name: '탑스핀', category: TestCategories.technique),
+    SearchTag(id: unitTurn, name: '유닛턴', category: TestCategories.form),
+    SearchTag(id: split, name: '스플릿', category: TestCategories.footwork),
+    SearchTag(id: shortBall, name: '짧은공', category: TestCategories.situation),
+    SearchTag(
+      id: downTheLine,
+      name: '다운더라인',
+      category: TestCategories.situation,
+    ),
+    SearchTag(id: judgment, name: '판단', category: TestCategories.situation),
+    SearchTag(id: shoulder, name: '어깨', category: TestCategories.body),
+    SearchTag(id: heat, name: '더위', category: TestCategories.conditionFactor),
   ]);
 
   const good = MemoEvaluation.good;
@@ -350,8 +357,8 @@ void main() {
         memo([serve, downTheLine]),
       ], chartTagId: forehand);
 
-      expect(result.relatedTags(), const {
-        TagCategory.technique: [
+      expect(result.relatedTags(), {
+        TestCategories.technique: [
           TagSummaryItem(
             tagId: topspin,
             name: '탑스핀',
@@ -359,7 +366,7 @@ void main() {
             evaluations: EvaluationCounts(good: 1),
           ),
         ],
-        TagCategory.situation: [
+        TestCategories.situation: [
           TagSummaryItem(
             tagId: shortBall,
             name: '짧은공',
@@ -382,7 +389,7 @@ void main() {
       );
 
       expect(
-        result.relatedTags()[TagCategory.situation]!.single,
+        result.relatedTags()[TestCategories.situation]!.single,
         const TagSummaryItem(
           tagId: shortBall,
           name: '짧은공',
@@ -399,12 +406,12 @@ void main() {
       ], chartTagId: forehand);
 
       expect(result.relatedTags().keys, [
-        TagCategory.technique,
-        TagCategory.form,
-        TagCategory.footwork,
-        TagCategory.situation,
-        TagCategory.body,
-        TagCategory.conditionFactor,
+        TestCategories.technique,
+        TestCategories.form,
+        TestCategories.footwork,
+        TestCategories.situation,
+        TestCategories.body,
+        TestCategories.conditionFactor,
       ]);
     });
 
@@ -414,7 +421,7 @@ void main() {
       ], chartTagId: forehand);
 
       expect(names(result.relatedTags()), {
-        TagCategory.conditionFactor: ['더위'],
+        TestCategories.conditionFactor: ['더위'],
       });
     });
 
@@ -426,7 +433,7 @@ void main() {
       ], chartTagId: forehand);
 
       expect(names(result.relatedTags()), {
-        TagCategory.situation: ['판단', '다운더라인', '짧은공'],
+        TestCategories.situation: ['판단', '다운더라인', '짧은공'],
       });
     });
 
@@ -436,8 +443,8 @@ void main() {
       ], chartTagId: volley);
 
       expect(names(result.relatedTags()), {
-        TagCategory.technique: ['백발리'],
-        TagCategory.situation: ['짧은공'],
+        TestCategories.technique: ['백발리'],
+        TestCategories.situation: ['짧은공'],
       });
     });
 
@@ -489,7 +496,7 @@ void main() {
     ];
 
     List<String> sorted(TagUsageSort sort) {
-      return names(stats(rated).usedTags(sort))[TagCategory.technique]!;
+      return names(stats(rated).usedTags(sort))[TestCategories.technique]!;
     }
 
     test('기술, 폼, 상황만 이 순서로 보여준다', () {
@@ -499,14 +506,14 @@ void main() {
       final groups = result.usedTags(TagUsageSort.count);
 
       expect(groups.keys, [
-        TagCategory.technique,
-        TagCategory.form,
-        TagCategory.situation,
+        TestCategories.technique,
+        TestCategories.form,
+        TestCategories.situation,
       ]);
       expect(names(groups), {
-        TagCategory.technique: ['포핸드'],
-        TagCategory.form: ['유닛턴'],
-        TagCategory.situation: ['짧은공'],
+        TestCategories.technique: ['포핸드'],
+        TestCategories.form: ['유닛턴'],
+        TestCategories.situation: ['짧은공'],
       });
     });
 
@@ -524,7 +531,7 @@ void main() {
       ]);
 
       expect(names(result.usedTags(TagUsageSort.count)), {
-        TagCategory.technique: ['백발리'],
+        TestCategories.technique: ['백발리'],
       });
     });
 
@@ -547,7 +554,7 @@ void main() {
       ]);
 
       expect(names(result.usedTags(TagUsageSort.good)), {
-        TagCategory.technique: ['백핸드', '서브'],
+        TestCategories.technique: ['백핸드', '서브'],
       });
     });
 

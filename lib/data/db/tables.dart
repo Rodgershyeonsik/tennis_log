@@ -140,13 +140,32 @@ class Memos extends Table {
   DateTimeColumn get updatedAt => dateTime().clientDefault(DateTime.now)();
 }
 
+/// 태그 분류. 태그 하나는 분류 하나에 속하고, 연결은 [Tags.categoryId]에만 둔다.
+///
+/// 행 클래스 이름은 도메인 모델 `TagCategory`와 겹치지 않게 직접 지정했다.
+@DataClassName('TagCategoryRow')
+class TagCategories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().unique()();
+
+  /// 작을수록 먼저 나온다.
+  IntColumn get sortOrder => integer()();
+
+  /// 통계에 보이기. 통계 탭에서 이 분류의 태그를 보여줄지 정한다.
+  BoolColumn get showInStats => boolean().withDefault(const Constant(false))();
+
+  DateTimeColumn get createdAt => dateTime().clientDefault(DateTime.now)();
+}
+
 /// 태그. 메모와는 이름이 아니라 id로 연결한다.
-@TableIndex(name: 'tags_category', columns: {#category})
+@TableIndex(name: 'tags_category_id', columns: {#categoryId})
 @TableIndex(name: 'tags_parent_tag_id', columns: {#parentTagId})
 class Tags extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().unique()();
-  TextColumn get category => textEnum<TagCategory>()();
+
+  /// 태그가 남은 분류는 지울 수 없게 둔다(cascade 없음).
+  IntColumn get categoryId => integer().references(TagCategories, #id)();
 
   /// 예: 백발리의 부모는 발리. 부모 태그로 조회하면 자식도 포함한다.
   /// 자기참조이고, 자식이 가리키는 부모는 지울 수 없게 둔다(cascade 없음).

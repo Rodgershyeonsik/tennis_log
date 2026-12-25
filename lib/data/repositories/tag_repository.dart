@@ -3,7 +3,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../db/app_database.dart';
 import '../db/database_provider.dart';
-import '../db/enums.dart';
 import '../../domain/tagging/tag_dictionary.dart';
 
 part 'tag_repository.g.dart';
@@ -44,7 +43,6 @@ class TagRepository {
           TagDictionaryEntry(
             tagId: tag.id,
             name: tag.name,
-            category: tag.category,
             parentTagId: tag.parentTagId,
             aliases: aliasesByTag[tag.id] ?? const [],
             exclusions: exclusionsByTag[tag.id] ?? const [],
@@ -80,7 +78,7 @@ class TagRepository {
   /// 새로 만들지 않고 그 태그를 돌려준다.
   Future<Tag> findOrCreate({
     required String name,
-    required TagCategory category,
+    required int categoryId,
   }) async {
     final trimmed = name.trim();
     final existing = await findByName(trimmed);
@@ -89,7 +87,7 @@ class TagRepository {
     return _db
         .into(_db.tags)
         .insertReturning(
-          TagsCompanion.insert(name: trimmed, category: category),
+          TagsCompanion.insert(name: trimmed, categoryId: categoryId),
         );
   }
 }
