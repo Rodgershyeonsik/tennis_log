@@ -44,14 +44,23 @@ class JournalEntryNotifier extends _$JournalEntryNotifier {
   /// 중복 createDraft 방지. 빠른 연속 입력에도 세션은 하나만 만들어야 한다.
   Future<int>? _creating;
 
-  SessionRepository get _sessions => ref.read(sessionRepositoryProvider);
-  CueRepository get _cues => ref.read(cueRepositoryProvider);
-  MemoRepository get _memos => ref.read(memoRepositoryProvider);
-  GameRepository get _games => ref.read(gameRepositoryProvider);
-  PlaceRepository get _places => ref.read(placeRepositoryProvider);
+  /// dispose 후에는 `ref`도 쓸 수 없어서 build에서 받아 둔다. 떠날 때의 저장과
+  /// 떠난 뒤에 누른 메모 실행 취소가 dispose 후에 돈다.
+  late SessionRepository _sessions;
+  late CueRepository _cues;
+  late MemoRepository _memos;
+  late GameRepository _games;
+  late PlaceRepository _places;
+  late AutoTagApplier _autoTagApplier;
 
   @override
   Future<JournalEntryState> build(int? sessionId) async {
+    _sessions = ref.watch(sessionRepositoryProvider);
+    _cues = ref.watch(cueRepositoryProvider);
+    _memos = ref.watch(memoRepositoryProvider);
+    _games = ref.watch(gameRepositoryProvider);
+    _places = ref.watch(placeRepositoryProvider);
+    _autoTagApplier = ref.watch(autoTagApplierProvider);
     ref.onDispose(_handleDispose);
     final initial = await _load(sessionId);
     _latest = initial;
@@ -303,9 +312,7 @@ class JournalEntryNotifier extends _$JournalEntryNotifier {
       await _sessions.saveDraft(sessionId, draft);
 
       final session = await _sessions.finalizeSession(sessionId);
-      final tagResult = await ref
-          .read(autoTagApplierProvider)
-          .applyToSession(sessionId);
+      final tagResult = await _autoTagApplier.applyToSession(sessionId);
 
       final latest = _latest;
       if (latest != null) {
@@ -368,6 +375,9 @@ class JournalEntryNotifier extends _$JournalEntryNotifier {
   }
 
   void _schedule() {
+    // 떠난 뒤에 메모 실행 취소를 누르면 여기로 온다. 이때 세션까지 저장하면, 그사이
+    // 다시 열어 고친 값을 떠날 때의 값으로 덮어쓴다.
+    if (_disposed) return;
     _revision++;
     _timer?.cancel();
     _timer = Timer(_debounce, _save);

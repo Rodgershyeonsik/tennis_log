@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tennis_log/app/app.dart';
 import 'package:tennis_log/data/db/app_database.dart';
 import 'package:tennis_log/data/db/database_provider.dart';
 import 'package:tennis_log/data/db/enums.dart';
@@ -327,5 +328,140 @@ void main() {
     expect(session.endMinutes, 1200);
 
     await closePage(tester);
+  });
+
+  group('화면을 나갈 때', () {
+    const cueHint = '예: 임팩트까지 왼팔 유지';
+
+    /// 메인 목록에서 들어가고 나오는 흐름을 보려고 실제 앱을 띄운다.
+    Future<void> pumpApp(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: const TennisLogApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// 메인 목록에 `26/10/1 목`으로 나오는 일지.
+    Future<void> addSession({String? memo}) async {
+      final id = await db
+          .into(db.sessions)
+          .insert(SessionsCompanion.insert(date: DateTime(2026, 10, 1)));
+      if (memo == null) return;
+      await db
+          .into(db.memos)
+          .insert(
+            MemosCompanion.insert(sessionId: id, content: memo, orderIndex: 0),
+          );
+    }
+
+    Future<void> openNew(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(FilledButton, '새 일지'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openSaved(WidgetTester tester) async {
+      await tester.tap(find.text('26/10/1 목'));
+      await tester.pumpAndSettle();
+    }
+
+    /// 자동 저장(0.8초)을 기다리지 않고 바로 나간다.
+    Future<void> leave(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('뒤로'));
+      await tester.pumpAndSettle();
+      expect(find.text('테니스 일지'), findsOneWidget);
+    }
+
+    testWidgets('새 일지를 열기만 하고 나가면 일지가 생기지 않는다', (tester) async {
+      await pumpApp(tester);
+
+      await openNew(tester);
+      await leave(tester);
+
+      expect(await countSessions(), 0);
+
+      await closePage(tester);
+    });
+
+    testWidgets('새 일지에서 컨디션만 고르고 바로 나가도 일지가 저장된다', (tester) async {
+      await pumpApp(tester);
+
+      await openNew(tester);
+      await tester.tap(find.text('굿'));
+      await leave(tester);
+
+      final session = await db.select(db.sessions).getSingle();
+      expect(session.conditionScore, 3);
+
+      await closePage(tester);
+    });
+
+    testWidgets('쓰던 일지에서 컨디션과 큐를 바꾸고 바로 나가도 저장된다', (tester) async {
+      await addSession();
+      final cueId = await db
+          .into(db.cues)
+          .insert(CuesCompanion.insert(cueText: '왼팔 유지'));
+      await pumpApp(tester);
+
+      await openSaved(tester);
+      await tester.tap(find.text('굿'));
+      await tester.enterText(find.widgetWithText(TextField, cueHint), '왼팔 유지');
+      await leave(tester);
+
+      final session = await db.select(db.sessions).getSingle();
+      expect(session.conditionScore, 3);
+      expect(session.cueId, cueId);
+
+      await closePage(tester);
+    });
+
+    testWidgets('메모를 지우고 나간 뒤 실행 취소를 누르면 메모가 돌아온다', (tester) async {
+      await addSession(memo: '백발리 안 됨');
+      await pumpApp(tester);
+
+      await openSaved(tester);
+      await tester.drag(find.text('백발리 안 됨'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      await leave(tester);
+      expect(await db.select(db.memos).get(), isEmpty);
+
+      await tester.tap(find.text('실행 취소'));
+      await tester.pumpAndSettle();
+
+      final memo = await db.select(db.memos).getSingle();
+      expect(memo.content, '백발리 안 됨');
+
+      await closePage(tester);
+    });
+
+    testWidgets('메모를 지우고 나갔다가 다시 열어 컨디션을 바꾸면, 실행 취소를 눌러도 바꾼 컨디션이 남는다', (
+      tester,
+    ) async {
+      await addSession(memo: '백발리 안 됨');
+      await pumpApp(tester);
+
+      await openSaved(tester);
+      await tester.drag(find.text('백발리 안 됨'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      await leave(tester);
+      await openSaved(tester);
+      await tester.tap(find.text('굿'));
+      await settleAutoSave(tester);
+
+      await tester.tap(find.text('실행 취소'));
+      await settleAutoSave(tester);
+
+      final session = await db.select(db.sessions).getSingle();
+      expect(session.conditionScore, 3);
+      expect(await db.select(db.memos).get(), hasLength(1));
+
+      await closePage(tester);
+    });
   });
 }

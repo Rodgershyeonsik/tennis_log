@@ -42,6 +42,7 @@
 - 생성 코드(`*.g.dart`, `*.freezed.dart`)는 `dart run build_runner build`로 만든다.
 - **`@riverpod`로는 drift 생성 클래스(`Memo`, `Game`, `Place`, `Cue` 등)를 프로바이더 반환 타입에 쓸 수 없다.** 그 클래스들이 `app_database.g.dart`의 part 안에 선언돼 있어서 `riverpod_generator`가 `InvalidTypeException`으로 실패한다(typedef로 감싸도 같다). 이런 조회 프로바이더는 `StreamProvider`/`FutureProvider`로 **손으로 선언한다** — 예: `ui/journal/entry/entry_providers.dart`. freezed 모델은 문제없다. 손으로 선언하면 `@riverpod`와 달리 **autoDispose가 기본이 아니다.** DB를 한 번 읽는 `FutureProvider`에는 `.autoDispose`를 붙인다. 안 붙이면 앱이 켜져 있는 동안 처음 읽은 값이 그대로 남는다.
 - riverpod 3에는 `AsyncValue.valueOrNull`이 없다. 값이 nullable인 `.value`를 쓴다.
+- **화면이 사라진 뒤에는 Notifier에서 `ref`를 쓸 수 없다**(`UnmountedRefException`). 떠날 때의 저장이나 스낵바의 실행 취소처럼 나간 뒤에도 도는 코드가 있으면, 리포지토리를 build에서 받아 둔다(`JournalEntryNotifier`). 안 그러면 화면에 아무 표시 없이 저장이 빠진다.
 - **`SnackBar`에 `action`이 있으면 `persist`가 기본 `true`가 되어 `duration`을 무시한다.** 시간이 지나면 저절로 닫히게 하려면 `persist: false`를 함께 넘긴다.
 
 ## 폴더 구조
