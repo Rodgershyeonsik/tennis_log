@@ -274,6 +274,22 @@ class MemoRepository {
     });
   }
 
+  // ------------------------------------------------------------- 태그 관리 화면
+
+  /// [tagId]가 직접 붙은 메모 수. 자식 태그의 메모는 더하지 않는다.
+  ///
+  /// 추천도 세고 rejected만 뺀다. 작성 중이거나 태그 확인 전인 일지의 메모도 센다.
+  Stream<int> watchCountByTag(int tagId) {
+    final count = countAll();
+    final query = _db.selectOnly(_db.memoTags)
+      ..addColumns([count])
+      ..where(
+        _db.memoTags.tagId.equals(tagId) &
+            _db.memoTags.status.equalsValue(MemoTagStatus.rejected).not(),
+      );
+    return query.map((row) => row.read(count)!).watchSingle();
+  }
+
   Future<int> _nextOrderIndex(int sessionId) async {
     final maxIndex = _db.memos.orderIndex.max();
     final current =

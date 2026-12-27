@@ -91,8 +91,10 @@ class _TagAddSheetState extends ConsumerState<_TagAddSheet> {
     final query = _query.trim();
     final categoryNames = {for (final c in categories) c.id: c.name};
     // 이미 같은 이름의 태그가 있으면 "새 태그 만들기"를 보여줄 이유가 없다.
+    // 영문 대소문자만 다른 이름도 같은 이름이다([TagRepository.findByName]).
     final showCreate =
-        query.isNotEmpty && !tags.any((tag) => tag.name == query);
+        query.isNotEmpty &&
+        !tags.any((tag) => tag.name.toLowerCase() == query.toLowerCase());
 
     return Column(
       mainAxisSize: MainAxisSize.min,

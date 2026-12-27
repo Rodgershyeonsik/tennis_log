@@ -435,4 +435,15 @@ void main() {
       expect(result.suggestedEvaluationCount, 0);
     });
   });
+
+  test('태그를 자식으로 옮기면 새 메모에는 자식 태그만 붙는다', () async {
+    final tags = TagRepository(db);
+    final draft = (await tags.loadDraft(await tagId('더블폴트')))!;
+    await tags.save(draft.copyWith(parentTagId: await tagId('서브')));
+    final memo = await insertMemo('서브 더블폴트 3연속');
+
+    await applier.applyToSession(sessionId);
+
+    expect((await readLinks(memo)).keys, ['더블폴트']);
+  });
 }

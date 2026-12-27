@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tennis_log/data/db/app_database.dart';
 import 'package:tennis_log/data/db/enums.dart';
 import 'package:tennis_log/data/repositories/tag_repository.dart';
+import 'package:tennis_log/domain/models/tag_draft.dart';
+import 'package:tennis_log/domain/tagging/tag_dictionary.dart';
 
 import '../../support/tag_category_ids.dart';
 
@@ -99,6 +101,16 @@ void main() {
     });
   });
 
+  Future<Tag> tagOf(String name) async => (await repo.findByName(name))!;
+
+  Future<TagDraft> draftOf(String name) async =>
+      (await repo.loadDraft((await tagOf(name)).id))!;
+
+  const ambiguousDropShot = TagAlias(
+    alias: '드롭샷',
+    confidence: AliasConfidence.ambiguous,
+  );
+
   group('findOrCreate', () {
     test('새 이름이면 만든다', () async {
       final tag = await repo.findOrCreate(
@@ -131,5 +143,303 @@ void main() {
       expect(tag.categoryId, await categoryIdOf(db, '상황')); // 기존 값이 유지된다
       expect((await db.select(db.tags).get()).length, before);
     });
+
+    test('영문 대소문자만 다른 이름이면 이미 있는 태그를 돌려준다', () async {
+      final categoryId = await categoryIdOf(db, '상황');
+      final existing = await repo.findOrCreate(
+        name: 'T존',
+        categoryId: categoryId,
+      );
+
+      final found = await repo.findOrCreate(name: 't존', categoryId: categoryId);
+
+      expect(found, existing);
+    });
+
+    test('새로 만든 태그에는 이름이 추천 표현으로 들어간다', () async {
+      await repo.findOrCreate(
+        name: ' 드롭샷 ',
+        categoryId: await categoryIdOf(db, '기술'),
+      );
+
+      expect((await draftOf('드롭샷')).aliases, [ambiguousDropShot]);
+    });
+
+    test('이미 있는 태그를 또 만들려고 해도, 지워 둔 인식 표현이 되살아나지 않는다', () async {
+      final categoryId = await categoryIdOf(db, '기술');
+
+      // 1. 드롭샷 태그를 만든다. 이름이 추천 표현으로 함께 들어간다.
+      await repo.findOrCreate(name: '드롭샷', categoryId: categoryId);
+      // 2. 태그 편집에서 그 표현을 지운다.
+      final edited = (await draftOf('드롭샷')).copyWith(aliases: const []);
+      await repo.save(edited);
+      // 3. 다른 메모에서 드롭샷을 또 만들려고 한다.
+      await repo.findOrCreate(name: '드롭샷', categoryId: categoryId);
+
+      expect(await draftOf('드롭샷'), edited);
+    });
+  });
+
+  group('save: 추가', () {
+    test('이름의 앞뒤 공백을 빼고, 이름을 추천 표현으로 함께 넣는다', () async {
+      final volley = await tagOf('발리');
+
+      final result = await repo.save(
+        TagDraft(
+          name: ' 드롭샷 ',
+          categoryId: volley.categoryId,
+          parentTagId: volley.id,
+          exclusions: const ['드롭샷 리턴'],
+        ),
+      );
+
+      expect(result, TagSaveResult.saved);
+      final saved = await draftOf('드롭샷');
+      expect(saved.parentTagId, volley.id);
+      expect(saved.aliases, [ambiguousDropShot]);
+      expect(saved.exclusions, ['드롭샷 리턴']);
+    });
+
+    test('이름과 같은 표현을 직접 넣었으면 더 넣지 않는다', () async {
+      const alias = TagAlias(alias: '드롭샷', confidence: AliasConfidence.sure);
+
+      await repo.save(
+        TagDraft(
+          name: '드롭샷',
+          categoryId: await categoryIdOf(db, '기술'),
+          aliases: const [alias],
+        ),
+      );
+
+      expect((await draftOf('드롭샷')).aliases, [alias]);
+    });
+
+    test('빈 이름과 이미 있는 이름은 저장하지 않는다', () async {
+      final categoryId = await categoryIdOf(db, '기술');
+      final before = (await db.select(db.tags).get()).length;
+
+      expect(
+        await repo.save(TagDraft(name: '  ', categoryId: categoryId)),
+        TagSaveResult.emptyName,
+      );
+      expect(
+        await repo.save(TagDraft(name: ' 리턴 ', categoryId: categoryId)),
+        TagSaveResult.duplicateName,
+      );
+      expect((await db.select(db.tags).get()).length, before);
+    });
+  });
+
+  group('save: 이름의 영문 대소문자', () {
+    setUp(() async {
+      await repo.save(
+        TagDraft(name: 'T존', categoryId: await categoryIdOf(db, '상황')),
+      );
+    });
+
+    test('대소문자만 다른 이름으로 추가하거나 바꿀 수 없다', () async {
+      final serve = await draftOf('서브');
+
+      expect(
+        await repo.save(TagDraft(name: 't존', categoryId: serve.categoryId)),
+        TagSaveResult.duplicateName,
+      );
+      expect(
+        await repo.save(serve.copyWith(name: 't존')),
+        TagSaveResult.duplicateName,
+      );
+    });
+
+    test('자기 이름의 대소문자는 바꿀 수 있다', () async {
+      final before = await draftOf('T존');
+
+      expect(await repo.save(before.copyWith(name: 't존')), TagSaveResult.saved);
+      expect((await repo.loadDraft(before.id!))!.name, 't존');
+    });
+  });
+
+  group('save: 편집', () {
+    test('이미 있는 이름으로 바꾸면 다른 변경도 저장하지 않는다', () async {
+      final before = await draftOf('서브');
+
+      final result = await repo.save(
+        before.copyWith(name: '리턴', aliases: const []),
+      );
+
+      expect(result, TagSaveResult.duplicateName);
+      expect(await draftOf('서브'), before);
+    });
+
+    test('자기 이름을 그대로 두고 표현과 제외 단어를 바꿀 수 있다', () async {
+      final before = await draftOf('서브');
+      final changed = before.copyWith(
+        aliases: [
+          ...before.aliases.where((a) => a.alias != '세컨'),
+          const TagAlias(alias: '세컨', confidence: AliasConfidence.ambiguous),
+        ],
+        exclusions: const ['서브 리턴'],
+      );
+
+      expect(await repo.save(changed), TagSaveResult.saved);
+      expect(await draftOf('서브'), changed);
+    });
+
+    test('서브의 표현과 제외 단어를 모두 지워도, 다른 태그의 것은 남아 있다', () async {
+      Future<List<TagDictionaryEntry>> tagsExceptServe() async {
+        final dictionary = await repo.loadDictionary();
+        return dictionary.entries.where((e) => e.name != '서브').toList();
+      }
+
+      final before = await tagsExceptServe();
+      final emptied = (await draftOf('서브'))
+          .copyWith(aliases: const [], exclusions: const []);
+
+      await repo.save(emptied);
+
+      expect(await draftOf('서브'), emptied);
+      expect(await tagsExceptServe(), before);
+    });
+
+    test('저장하다 실패하면 이름과 표현이 모두 저장 전으로 돌아온다', () async {
+      final before = await draftOf('서브');
+      // 같은 표현이 둘이면 DB가 거부한다. 기존 표현을 지운 다음에 실패한다.
+      final broken = before.copyWith(
+        name: '서비스',
+        aliases: [...before.aliases, before.aliases.first],
+      );
+
+      await expectLater(repo.save(broken), throwsA(anything));
+
+      expect(await repo.loadDraft(before.id!), before);
+    });
+
+    test('이름을 바꿔도 표현은 그대로다', () async {
+      final before = await draftOf('서브');
+
+      await repo.save(before.copyWith(name: '서비스'));
+
+      expect(await draftOf('서비스'), before.copyWith(name: '서비스'));
+    });
+
+    test('공백이 의도된 표현을 그대로 둔다', () async {
+      final before = await draftOf('수면');
+      expect(before.aliases.map((a) => a.alias), contains('잠 '));
+
+      await repo.save(before);
+
+      expect(await draftOf('수면'), before);
+    });
+  });
+
+  group('save: 위계와 이동', () {
+    test('자식이 있는 태그의 분류를 바꾸면 자식도 함께 옮긴다', () async {
+      final volley = await draftOf('발리');
+      final form = await categoryIdOf(db, '폼');
+
+      final result = await repo.save(volley.copyWith(categoryId: form));
+
+      expect(result, TagSaveResult.saved);
+      expect((await tagOf('발리')).categoryId, form);
+      for (final name in ['포발리', '백발리']) {
+        final child = await tagOf(name);
+        expect(child.categoryId, form);
+        expect(child.parentTagId, volley.id);
+      }
+    });
+
+    test('자식만 다른 분류로 옮기면 부모와의 연결을 끊는다', () async {
+      final form = await categoryIdOf(db, '폼');
+      final sibling = await tagOf('포발리');
+
+      final result = await repo.save(
+        (await draftOf('백발리')).copyWith(categoryId: form),
+      );
+
+      expect(result, TagSaveResult.saved);
+      final moved = await tagOf('백발리');
+      expect(moved.categoryId, form);
+      expect(moved.parentTagId, isNull);
+      expect(await tagOf('포발리'), sibling);
+    });
+
+    test('분류와 부모를 함께 바꿀 수 있다', () async {
+      final toss = await tagOf('토스');
+
+      final result = await repo.save(
+        (await draftOf('백발리'))
+            .copyWith(categoryId: toss.categoryId, parentTagId: toss.id),
+      );
+
+      expect(result, TagSaveResult.saved);
+      expect((await tagOf('백발리')).parentTagId, toss.id);
+    });
+
+    test('위계 규칙에 맞지 않는 부모는 저장하지 않는다', () async {
+      Future<void> expectRejected(
+        String name, {
+        required String parent,
+        required String rule,
+      }) async {
+        final before = await draftOf(name);
+        final parentId = (await tagOf(parent)).id;
+        expect(
+          await repo.save(before.copyWith(parentTagId: parentId)),
+          TagSaveResult.invalidParent,
+          reason: rule,
+        );
+        expect(await draftOf(name), before);
+      }
+
+      await expectRejected('발리', parent: '서브', rule: '자식이 있는 태그는 부모를 가질 수 없다');
+      await expectRejected('서브', parent: '서브', rule: '자신은 부모가 될 수 없다');
+      await expectRejected('서브', parent: '백발리', rule: '부모가 있는 태그는 부모가 될 수 없다');
+      await expectRejected('서브', parent: '토스', rule: '다른 분류의 태그는 부모가 될 수 없다');
+    });
+  });
+
+  test('자식이 있는 태그를 지우면 자식과 메모는 남는다 (remove)', () async {
+    final volley = await tagOf('발리');
+    final child = await tagOf('백발리');
+    final sessionId = await db
+        .into(db.sessions)
+        .insert(
+          SessionsCompanion.insert(
+            date: DateTime(2026, 9, 29),
+            tagReviewed: const Value(true),
+          ),
+        );
+    final memoId = await db
+        .into(db.memos)
+        .insert(
+          MemosCompanion.insert(
+            sessionId: sessionId,
+            content: '발리',
+            orderIndex: 0,
+          ),
+        );
+    for (final tag in [volley, child]) {
+      await db
+          .into(db.memoTags)
+          .insert(
+            MemoTagsCompanion.insert(
+              memoId: memoId,
+              tagId: tag.id,
+              source: MemoTagSource.auto,
+              status: MemoTagStatus.confirmed,
+            ),
+          );
+    }
+
+    await repo.remove(volley.id);
+
+    expect(await repo.findByName('발리'), isNull);
+    expect((await tagOf('포발리')).parentTagId, isNull);
+    expect((await tagOf('백발리')).parentTagId, isNull);
+    expect((await db.select(db.memos).getSingle()).id, memoId);
+    expect((await db.select(db.memoTags).getSingle()).tagId, child.id);
+    expect((await db.select(db.sessions).getSingle()).tagReviewed, isTrue);
+
+    final aliases = await db.select(db.tagAliases).get();
+    expect(aliases.where((a) => a.tagId == volley.id), isEmpty);
   });
 }

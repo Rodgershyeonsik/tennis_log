@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tennis_log/domain/models/tag_category.dart';
 import 'package:tennis_log/domain/search/search_models.dart';
 import 'package:tennis_log/domain/search/tag_hierarchy.dart';
 
@@ -61,6 +62,56 @@ void main() {
       ),
       ['0:리턴,서브', '0:발리', '1:백발리,포발리'],
     );
+  });
+
+  group('부모로 고를 수 있는 태그', () {
+    SearchTag named(
+      int id,
+      String name, {
+      int? parent,
+      TagCategory category = TestCategories.technique,
+    }) {
+      return SearchTag(
+        id: id,
+        name: name,
+        category: category,
+        parentTagId: parent,
+      );
+    }
+
+    final hierarchy = TagHierarchy([
+      named(1, '백핸드'),
+      named(2, '서브'),
+      named(3, '발리'),
+      named(4, '백발리', parent: 3),
+      named(5, '토스', category: TestCategories.form),
+    ]);
+
+    List<String> candidates({required TagCategory category, int? tagId}) {
+      return hierarchy
+          .parentCandidates(categoryId: category.id, tagId: tagId)
+          .map((tag) => tag.name)
+          .toList();
+    }
+
+    test('같은 분류의 부모 없는 태그만 이름 순으로 나오고 자신은 빠진다', () {
+      expect(candidates(category: TestCategories.technique, tagId: 1), [
+        '발리',
+        '서브',
+      ]);
+    });
+
+    test('새 태그는 고른 분류의 부모 없는 태그가 모두 나온다', () {
+      expect(candidates(category: TestCategories.technique), [
+        '발리',
+        '백핸드',
+        '서브',
+      ]);
+    });
+
+    test('자식이 있는 태그는 고를 수 있는 부모가 없다', () {
+      expect(candidates(category: TestCategories.technique, tagId: 3), isEmpty);
+    });
   });
 
   test('부모가 목록에 없으면 최상위로 놓는다', () {

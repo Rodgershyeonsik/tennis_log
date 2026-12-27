@@ -8,6 +8,7 @@ import 'package:tennis_log/data/repositories/tag_repository.dart';
 import 'package:tennis_log/domain/search/search_aggregator.dart';
 import 'package:tennis_log/domain/search/search_filter.dart';
 import 'package:tennis_log/domain/search/search_models.dart';
+import 'package:tennis_log/domain/search/search_stats.dart';
 import 'package:tennis_log/domain/search/tag_hierarchy.dart';
 
 void main() {
@@ -639,5 +640,27 @@ void main() {
     test('없는 세션은 null이다', () async {
       expect(await repo.watchSessionDetail(999).first, isNull);
     });
+  });
+
+  test('태그를 다른 태그의 자식으로 옮기면 부모로 조회할 때 지난 메모도 나온다', () async {
+    final session = await addSession();
+    await addMemo(session, content: '더블폴트 3연속', tagNames: ['더블폴트']);
+    final serveId = await tagId('서브');
+
+    Future<List<String>> chartMemos() async {
+      final stats = SearchStats(
+        memos: await search(),
+        hierarchy: TagHierarchy(await repo.watchTags().first),
+        chartTagId: serveId,
+      );
+      return [for (final memo in stats.chartMemos) memo.content];
+    }
+
+    expect(await chartMemos(), isEmpty);
+
+    final draft = (await tags.loadDraft(await tagId('더블폴트')))!;
+    await tags.save(draft.copyWith(parentTagId: serveId));
+
+    expect(await chartMemos(), ['더블폴트 3연속']);
   });
 }

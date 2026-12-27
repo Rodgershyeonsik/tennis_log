@@ -40,7 +40,7 @@
 - **freezed 모델에 getter를 두려면 `const X._();` private 생성자를 함께 선언해야 한다.** 없으면 `Getters require a MyClass._() constructor`로 코드 생성이 실패한다.
 - **drift 웹 설정**: `drift_flutter`의 웹 옵션을 사용하고, 웹에 필요한 파일(sqlite3 wasm, drift worker)을 `web/` 폴더에 둔다. drift 공식 문서의 웹 설정 가이드를 따른다.
 - 생성 코드(`*.g.dart`, `*.freezed.dart`)는 `dart run build_runner build`로 만든다.
-- **`@riverpod`로는 drift 생성 클래스(`Memo`, `Game`, `Place`, `Cue` 등)를 프로바이더 반환 타입에 쓸 수 없다.** 그 클래스들이 `app_database.g.dart`의 part 안에 선언돼 있어서 `riverpod_generator`가 `InvalidTypeException`으로 실패한다(typedef로 감싸도 같다). 이런 조회 프로바이더는 `StreamProvider`/`FutureProvider`로 **손으로 선언한다** — 예: `ui/journal/entry/entry_providers.dart`. freezed 모델은 문제없다.
+- **`@riverpod`로는 drift 생성 클래스(`Memo`, `Game`, `Place`, `Cue` 등)를 프로바이더 반환 타입에 쓸 수 없다.** 그 클래스들이 `app_database.g.dart`의 part 안에 선언돼 있어서 `riverpod_generator`가 `InvalidTypeException`으로 실패한다(typedef로 감싸도 같다). 이런 조회 프로바이더는 `StreamProvider`/`FutureProvider`로 **손으로 선언한다** — 예: `ui/journal/entry/entry_providers.dart`. freezed 모델은 문제없다. 손으로 선언하면 `@riverpod`와 달리 **autoDispose가 기본이 아니다.** DB를 한 번 읽는 `FutureProvider`에는 `.autoDispose`를 붙인다. 안 붙이면 앱이 켜져 있는 동안 처음 읽은 값이 그대로 남는다.
 - riverpod 3에는 `AsyncValue.valueOrNull`이 없다. 값이 nullable인 `.value`를 쓴다.
 - **`SnackBar`에 `action`이 있으면 `persist`가 기본 `true`가 되어 `duration`을 무시한다.** 시간이 지나면 저절로 닫히게 하려면 `persist: false`를 함께 넘긴다.
 
@@ -166,7 +166,7 @@ enum 값은 drift의 텍스트 enum으로 저장한다. 스키마를 바꿀 때�
 
 **tags (태그)**
 
-- id, name (유일)
+- id, name (유일. 영문 대소문자만 다른 이름도 같은 이름으로 본다. DB 제약은 대소문자를 구분하므로 `TagRepository`가 검사한다)
 - categoryId: tagCategories의 id를 가리키는 외래키. 필수 값이다. 분류 하나에 태그가 여러 개, 태그 하나는 분류 하나다. 연결은 tags 쪽에만 두고, 분류의 태그 수는 tags에서 센다.
 - parentTagId (nullable. 예: 백발리의 부모는 발리. 부모 태그로 조회하면 자식도 포함). 부모 태그는 항상 categoryId가 같다. 위계는 2단계까지다.
 - isArchived, createdAt
@@ -196,7 +196,7 @@ enum 값은 drift의 텍스트 enum으로 저장한다. 스키마를 바꿀 때�
 - **외래키 제약은 `beforeOpen`에서 `PRAGMA foreign_keys = ON`으로 켠다.** SQLite는 기본이 꺼짐이고 커넥션마다 켜야 한다. 안 켜면 아래 cascade가 전부 동작하지 않는다.
 - **삭제 규칙**: 부모가 사라지면 자식이 의미를 잃는 "소유" 관계면 cascade, 부모와 자식이 독립적으로 존재하는 "참조" 관계면 걸지 않는다(=부모 삭제가 거부된다).
   - cascade: `games.sessionId`, `memos.sessionId`, `memoTags.memoId`, `memoTags.tagId`, `tagAliases.tagId`, `tagExclusions.tagId`
-  - cascade 없음: `sessions.placeId`, `sessions.cueId`, `tags.parentTagId`, `tags.categoryId`(태그가 남은 분류는 DB에서도 지워지지 않는다). 장소·큐·태그 삭제는 아직 만들지 않았다. 장소 삭제를 만들 때는 `SET NULL`로 바꾼다 — 스냅샷이 있으니 placeId만 비워도 과거 일지 표시는 그대로다.
+  - cascade 없음: `sessions.placeId`, `sessions.cueId`, `tags.parentTagId`, `tags.categoryId`(태그가 남은 분류는 DB에서도 지워지지 않는다). 태그를 지울 때는 자식의 parentTagId를 먼저 비운다(`TagRepository.remove`). 장소·큐 삭제는 아직 만들지 않았다. 장소 삭제를 만들 때는 `SET NULL`로 바꾼다 — 스냅샷이 있으니 placeId만 비워도 과거 일지 표시는 그대로다.
 - **일지 삭제는 실행 취소를 받쳐야 하므로 지우기 전에 딸린 행을 전부 읽어 둔다** (`SessionRepository.remove` → `RemovedSession`). cascade로 사라진 games·memos·memoTags를 되돌리려면 그 행들이 필요하다. 복구는 세션을 먼저 넣고, 그다음 배치로 games → memos → memoTags 순으로 넣는다(외래키 순서).
 - **CHECK 제약**: `sessions.startMinutes`/`endMinutes`는 360~1440, `conditionScore`는 1~3. 종료가 시작보다 이른 값은 **DB가 막지 않는다** — 자동 저장은 필수값 검사 없이 저장해야 하므로 검증은 화면에서 한다.
 

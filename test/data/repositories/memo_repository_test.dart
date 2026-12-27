@@ -421,4 +421,34 @@ void main() {
       expect(otherMemo.evaluationStatus, isNull);
     });
   });
+
+  group('watchCountByTag', () {
+    test('확인 전 일지의 추천까지 세고, 지운 태그는 뺀다', () async {
+      final reviewed = await db
+          .into(db.sessions)
+          .insert(
+            SessionsCompanion.insert(
+              date: DateTime(2026, 9, 28),
+              status: const Value(SessionStatus.complete),
+              tagReviewed: const Value(true),
+            ),
+          );
+      final tag = await tagId('발리');
+      for (final memo in await repo.addLines(reviewed, '하나\n둘')) {
+        await link(memo.id, tag, status: MemoTagStatus.confirmed);
+      }
+      final others = await repo.addLines(sessionId, '셋\n넷');
+      await link(others[0].id, tag);
+      await link(others[1].id, tag, status: MemoTagStatus.rejected);
+
+      expect(await repo.watchCountByTag(tag).first, 3);
+    });
+
+    test('자식 태그의 메모는 더하지 않는다', () async {
+      final memo = (await repo.addLines(sessionId, '백발리 굿')).single;
+      await link(memo.id, await tagId('백발리'));
+
+      expect(await repo.watchCountByTag(await tagId('발리')).first, 0);
+    });
+  });
 }

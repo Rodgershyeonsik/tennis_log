@@ -34,6 +34,23 @@ class TagHierarchy {
     return _childrenByParent[tagId] ?? const [];
   }
 
+  /// [categoryId] 분류의 태그가 부모로 고를 수 있는 태그. 이름 순이다.
+  ///
+  /// 위계는 2단계까지라 부모가 없는 태그만 고를 수 있고, 자식이 있는 태그는 부모를
+  /// 가질 수 없다. [tagId]는 편집 중인 태그이고, 새 태그면 null이다.
+  List<SearchTag> parentCandidates({required int categoryId, int? tagId}) {
+    if (tagId != null && childrenOf(tagId).isNotEmpty) return const [];
+    return tags
+        .where(
+          (tag) =>
+              tag.category.id == categoryId &&
+              tag.id != tagId &&
+              tag.parentTagId == null,
+        )
+        .toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+  }
+
   /// [tagId] 자신과 모든 자손의 id.
   Set<int> withDescendants(int tagId) {
     final ids = <int>{};

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tennis_log/data/db/app_database.dart';
 import 'package:tennis_log/data/db/database_provider.dart';
 import 'package:tennis_log/data/db/enums.dart';
+import 'package:tennis_log/data/repositories/tag_repository.dart';
 import 'package:tennis_log/ui/journal/review/tag_review_page.dart';
 import 'package:tennis_log/ui/journal/review/widgets/chip_metrics.dart';
 import 'package:tennis_log/ui/journal/review/widgets/tag_status_chip.dart';
@@ -130,6 +131,18 @@ void main() {
         child: MaterialApp.router(routerConfig: router),
       ),
     );
+    await tester.pumpAndSettle();
+  }
+
+  /// [memoIndex]번째 메모에서 태그 추가 시트를 열고 [query]를 검색한다.
+  Future<void> searchTag(
+    WidgetTester tester,
+    String query, {
+    int memoIndex = 0,
+  }) async {
+    await tester.tap(find.byType(AddTagChip).at(memoIndex));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '태그 검색'), query);
     await tester.pumpAndSettle();
   }
 
@@ -607,6 +620,61 @@ void main() {
     expect(added.source, MemoTagSource.manual);
     expect(added.status, MemoTagStatus.confirmed);
     expect(find.text('포칭'), findsOneWidget);
+
+    await closePage(tester);
+  });
+
+  testWidgets('영문 대소문자만 다른 태그가 있으면 새 태그 만들기 대신 그 태그가 나온다', (tester) async {
+    await db
+        .into(db.tags)
+        .insert(
+          TagsCompanion.insert(
+            name: 'T존',
+            categoryId: await categoryIdOf(db, '상황'),
+          ),
+        );
+    await addMemo('포칭으로 두 번 먹힘');
+    await pumpPage(tester);
+
+    await searchTag(tester, 't존');
+
+    expect(find.widgetWithText(ListTile, 'T존'), findsOneWidget);
+    expect(find.textContaining('새 태그 만들기'), findsNothing);
+
+    await closePage(tester);
+  });
+
+  testWidgets('첫 메모에서 만든 태그를 둘째 메모에서 검색하면 목록에 나온다', (tester) async {
+    await addMemo('드롭샷 성공');
+    await addMemo('드롭샷 또 성공');
+    await pumpPage(tester);
+
+    await searchTag(tester, '드롭샷');
+    await tester.tap(find.text("'드롭샷' 새 태그 만들기"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '만들어 붙이기'));
+    await tester.pumpAndSettle();
+    await searchTag(tester, '드롭샷', memoIndex: 1);
+
+    expect(find.widgetWithText(ListTile, '드롭샷'), findsOneWidget);
+    expect(find.textContaining('새 태그 만들기'), findsNothing);
+
+    await closePage(tester);
+  });
+
+  testWidgets('검색해 본 태그를 지운 뒤 다시 검색하면 목록에 나오지 않는다', (tester) async {
+    await addMemo('네트로 붙음');
+    await pumpPage(tester);
+
+    await searchTag(tester, '포칭');
+    expect(find.widgetWithText(ListTile, '포칭'), findsOneWidget);
+    // 시트 바깥을 눌러 닫는다.
+    await tester.tapAt(const Offset(200, 10));
+    await tester.pumpAndSettle();
+    await TagRepository(db).remove(await tagId('포칭'));
+    await searchTag(tester, '포칭');
+
+    expect(find.widgetWithText(ListTile, '포칭'), findsNothing);
 
     await closePage(tester);
   });

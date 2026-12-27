@@ -24,7 +24,10 @@ final sessionMemosWithTagsProvider =
     });
 
 /// 태그 추가 시트의 자동완성 목록. 부분 일치, 이름 순.
-final tagSearchProvider = FutureProvider.family<List<Tag>, String>((
+///
+/// autoDispose라 검색할 때마다 새로 읽는다. 결과를 남겨 두면 그 뒤에 만들거나 지운
+/// 태그가 앱을 다시 켤 때까지 같은 검색어에 반영되지 않는다.
+final tagSearchProvider = FutureProvider.autoDispose.family<List<Tag>, String>((
   ref,
   query,
 ) {
